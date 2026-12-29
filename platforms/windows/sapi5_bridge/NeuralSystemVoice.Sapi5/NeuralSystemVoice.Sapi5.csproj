@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableComHosting>true</EnableComHosting>
+    <EnableRegFreeCom>false</EnableRegFreeCom>
+    <Platforms>x64;ARM64</Platforms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>NeuralSystemVoice.Sapi5</AssemblyName>
+    <RootNamespace>NeuralSystemVoice.Sapi5</RootNamespace>
+    <Version>1.0.0</Version>
+    <Description>Windows SAPI 5 &amp; OneCore Neural TTS Engine Bridge for Neural System Voice</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Optional direct on-device ONNX inference without requiring the local Hub -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />
+  </ItemGroup>
+</Project>

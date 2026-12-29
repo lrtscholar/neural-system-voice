@@ -1,0 +1,188 @@
+"""End-to-end API tests for Click-to-Switch Hub and OpenAI-compatible speech endpoint."""
+
+from __future__ import annotations
+
+import base64
+import io
+import wave
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from neural_voice_hub.server import create_app
+
+
+@pytest.fixture()
+def client(tmp_path: Path) -> TestClient:
+    app = create_app(
+        cache_dir=tmp_path / "models_cache",
+        state_path=tmp_path / "hub_state.json",
+        persist_state=True,
+        allow_preview_fallback=True,
+    )
+    return TestClient(app)
+
+
+def test_ui_and_health_endpoints(client: TestClient) -> None:
+    ui = client.get("/")
+    assert ui.status_code == 200
+    assert "Neural System Voice Hub" in ui.text
+
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    data = health.json()
+    assert data["status"] == "ok"
+    assert data["model_count"] >= 6
+    assert data["profile_count"] == 3
+
+
+def test_models_and_profiles_endpoints(client: TestClient) -> None:
+    models_res = client.get("/api/models")
+    assert models_res.status_code == 200
+    models_data = models_res.json()
+    assert models_data["active_model_id"]
+    assert any(m["active"] for m in models_data["models"])
+
+    profiles_res = client.get("/api/profiles")
+    assert profiles_res.status_code == 200
+    profiles_data = profiles_res.json()
+    ids = {p["id"] for p in profiles_data["profiles"]}
+    assert ids == {"ultra-low", "balanced", "studio"}
+
+
+def test_click_to_switch_model_profile_voice_blend_and_overrides(client: TestClient) -> None:
+    # Switch to ultra-fast model + ultra-low profile
+    res = client.post(
+        "/api/select",
+        json={
+            "model_id": "piper-vits-en-medium",
+            "profile_id": "ultra-low",
+            "speed": 1.12,
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["selection"]["model_id"] == "piper-vits-en-medium"
+    assert body["selection"]["profile_id"] == "ultra-low"
+    assert body["selection"]["speed"] == pytest.approx(1.12)
+
+    # Switch back to Kokoro + voice blend + custom DSP override
+    res2 = client.post(
+        "/api/select",
+        json={
+            "model_id": "kokoro-82m-onnx-int8",
+            "profile_id": "balanced",
+            "primary_voice": "af_heart",
+            "secondary_voice": "af_bella",
+            "blend_weight": 0.28,
+            "first_chunk_chars": 72,
+            "leading_silence_ms": 12,
+        },
+    )
+    assert res2.status_code == 200
+    b2 = res2.json()
+    assert b2["selection"]["voice_spec"] == "af_heart*0.72+af_bella*0.28"
+    assert b2["effective_budget"]["first_chunk_chars"] == 72
+    assert b2["effective_budget"]["leading_silence_ms"] == 12
+
+    # Reset overrides restores profile defaults
+    res3 = client.post("/api/select", json={"reset_overrides": True})
+    assert res3.status_code == 200
+    assert res3.json()["selection"]["first_chunk_chars"] is None
+
+    # Invalid model returns 400
+    bad = client.post("/api/select", json={"model_id": "does-not-exist"})
+    assert bad.status_code == 400
+
+
+def test_live_cpu_benchmark_endpoint(client: TestClient) -> None:
+    res = client.post(
+        "/api/benchmark",
+        json={
+            "text": "Benchmarking low latency neural voice synthesis on CPU, with clean clause splitting.",
+            "model_ids": ["kokoro-82m-onnx-int8"],
+            "profile_ids": ["ultra-low", "balanced", "studio"],
+            "include_audio": True,
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data["results"]) == 3
+    for item in data["results"]:
+        assert item["ttfa_ms"] >= 0.0
+        assert item["total_synth_ms"] >= item["ttfa_ms"]
+        assert item["audio_duration_s"] > 0.5
+        assert item["rtf"] >= 0.0
+        assert item["peak_amplitude"] <= 1.0
+        wav_bytes = base64.b64decode(item["audio_wav_base64"])
+        with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
+            assert wf.getnframes() > 0
+
+
+def test_openai_compatible_speech_endpoint_wav_pcm_and_stream(client: TestClient) -> None:
+    # 1. Standard WAV synthesis
+    res = client.post(
+        "/v1/audio/speech",
+        json={
+            "model": "kokoro-82m-onnx-int8",
+            "input": "Hello from the cross-platform Neural Voice Hub!",
+            "voice": "af_heart*0.72+af_bella*0.28",
+            "speed": 1.0,
+            "response_format": "wav",
+        },
+    )
+    assert res.status_code == 200
+    assert res.headers["content-type"].startswith("audio/wav")
+    assert float(res.headers["X-TTFA-Ms"]) >= 0.0
+    assert float(res.headers["X-Audio-Duration-S"]) > 0.5
+
+    with wave.open(io.BytesIO(res.content), "rb") as wf:
+        assert wf.getframerate() == 24000
+        assert wf.getnchannels() == 1
+        assert wf.getnframes() > 1000
+
+    # 2. Raw PCM16 output
+    res_pcm = client.post(
+        "/v1/audio/speech",
+        json={
+            "model": "tts-1",
+            "input": "Raw PCM streaming test.",
+            "response_format": "pcm",
+        },
+    )
+    assert res_pcm.status_code == 200
+    assert len(res_pcm.content) > 1000
+    assert len(res_pcm.content) % 2 == 0
+
+    # 3. Streaming WAV output
+    res_stream = client.post(
+        "/v1/audio/speech",
+        json={
+            "model": "kokoro-82m-onnx-int8",
+            "input": "First streaming clause, followed by a second sentence for chunked transfer.",
+            "response_format": "wav",
+            "stream": True,
+        },
+    )
+    assert res_stream.status_code == 200
+    assert res_stream.content[:4] == b"RIFF"
+    assert res_stream.content[8:12] == b"WAVE"
+    assert len(res_stream.content) > 4000
+
+
+def test_install_default_and_v1_models(client: TestClient) -> None:
+    res = client.post(
+        "/api/install-default",
+        json={"model_id": "kokoro-82m-onnx-int8", "download_weights": False, "target_os": "windows"},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["ok"] is True
+    assert data["default_model_id"] == "kokoro-82m-onnx-int8"
+    assert data["os_guide"]["platform"] == "windows"
+
+    v1_models = client.get("/v1/models")
+    assert v1_models.status_code == 200
+    assert v1_models.json()["object"] == "list"
+    assert len(v1_models.json()["data"]) >= 6

@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Neural System Voice</string>
+    <string name="install_voice_data_title">Manage Neural Voice Models</string>
+</resources>

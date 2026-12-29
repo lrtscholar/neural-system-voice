@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neural System Voice Hub — Click-to-Switch CPU TTS</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #192234;
+      --border: #26324a;
+      --text: #edf2ff;
+      --muted: #93a3bf;
+      --accent: #60a5fa;
+      --accent-2: #34d399;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --warn: #fbbf24;
+      --danger: #f87171;
+      --radius: 14px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    [data-theme="light"] {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-2: #eef3fa;
+      --border: #d5dfee;
+      --text: #111827;
+      --muted: #52607a;
+      --accent: #2563eb;
+      --accent-2: #059669;
+      --accent-soft: rgba(37, 99, 235, 0.10);
+      --warn: #d97706;
+      --danger: #dc2626;
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      color: #fff;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+    }
+    h1 {
+      font-size: 1.35rem;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin: 2px 0 0;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+    .badge.ok { border-color: rgba(52, 211, 153, 0.45); color: var(--accent-2); }
+    .badge.accent { border-color: rgba(96, 165, 250, 0.45); color: var(--accent); background: var(--accent-soft); }
+    .badge.warn { border-color: rgba(251, 191, 36, 0.45); color: var(--warn); }
+
+    button, select, input, textarea {
+      font: inherit;
+      color: inherit;
+    }
+    .btn {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .btn.primary {
+      background: linear-gradient(135deg, var(--accent), #3b82f6);
+      border-color: transparent;
+      color: #fff;
+    }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn.success {
+      background: linear-gradient(135deg, var(--accent-2), #10b981);
+      border-color: transparent;
+      color: #06281c;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+    .grid-top {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 960px) {
+      .grid-top { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .panel-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin: 0;
+    }
+    .panel-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* Latency profile pills */
+    .profile-pills {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 600px) {
+      .profile-pills { grid-template-columns: 1fr; }
+    }
+    .pill {
+      cursor: pointer;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      transition: all 0.15s ease;
+    }
+    .pill:hover { border-color: var(--accent); }
+    .pill.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 1px var(--accent) inset;
+    }
+    .pill-name { font-weight: 700; font-size: 0.92rem; }
+    .pill-meta { font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+
+    /* Controls */
+    .control-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 600px) {
+      .control-row { grid-template-columns: 1fr; }
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    select, input[type="number"], textarea {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      color: var(--text);
+      outline: none;
+    }
+    select:focus, input:focus, textarea:focus { border-color: var(--accent); }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .slider-label strong { color: var(--text); }
+    .preset-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 10px 0 14px;
+    }
+    .preset-chip {
+      cursor: pointer;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .preset-chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    textarea#speechInput {
+      width: 100%;
+      min-height: 92px;
+      resize: vertical;
+      margin-bottom: 12px;
+      font-size: 0.93rem;
+    }
+    .play-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    audio {
+      width: 100%;
+      margin-top: 12px;
+      height: 40px;
+      border-radius: 10px;
+    }
+
+    /* Telemetry KPI strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+    @media (max-width: 600px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .kpi-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 1.15rem; font-weight: 700; margin-top: 2px; }
+
+    /* Tier filter & Model cards */
+    .tier-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tier-tab {
+      cursor: pointer;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .tier-tab.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .model-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .model-card {
+      cursor: pointer;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: all 0.16s ease;
+      position: relative;
+    }
+    .model-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+    .model-card.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 1px var(--accent) inset;
+    }
+    .model-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .model-name { font-weight: 700; font-size: 0.94rem; }
+    .tier-badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .tier-ultra-fast-cpu { background: rgba(52, 211, 153, 0.18); color: var(--accent-2); }
+    .tier-balanced { background: rgba(96, 165, 250, 0.20); color: var(--accent); }
+    .tier-studio { background: rgba(192, 132, 252, 0.20); color: #c084fc; }
+    .model-desc {
+      font-size: 0.79rem;
+      color: var(--muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .model-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .stat-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+    .model-footer {
+      margin-top: auto;
+      padding-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    /* Benchmark Charts */
+    .bench-section { margin-top: 24px; }
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-top: 14px;
+    }
+    @media (max-width: 860px) {
+      .chart-grid { grid-template-columns: 1fr; }
+    }
+    .bar-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .bar-item { display: flex; flex-direction: column; gap: 4px; }
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+    }
+    .bar-track {
+      height: 12px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.35s ease;
+    }
+    .bar-fill.rtf {
+      background: linear-gradient(90deg, var(--accent-2), var(--warn));
+    }
+
+    details.advanced {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    details.advanced summary {
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .guide-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.83rem;
+      display: none;
+    }
+    .guide-box code {
+      display: block;
+      margin: 8px 0;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      font-size: 0.85rem;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 99;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">N</div>
+        <div>
+          <h1>Neural System Voice Hub</h1>
+          <p class="subtitle">Click-to-Switch Local CPU TTS Engine · OpenAI <code>/v1/audio/speech</code> Compatible</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="hostBadge" class="badge">Loading host…</span>
+        <span id="modeBadge" class="badge accent">Checking engine…</span>
+        <button id="installBtn" class="btn success" type="button">Set OS Default / Weights</button>
+        <button id="themeBtn" class="btn" type="button">Light Mode</button>
+      </div>
+    </header>
+
+    <!-- Top Controls: Voice/Synthesis Studio + Latency Profile & DSP -->
+    <div class="grid-top">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Live Speech &amp; Voice Blend Studio</h2>
+            <div class="panel-sub" id="activeSummary">Active: —</div>
+          </div>
+          <span class="badge accent" id="voiceSpecBadge">af_heart</span>
+        </div>
+
+        <div class="control-row">
+          <label class="field">
+            Primary Voice
+            <select id="primaryVoice"></select>
+          </label>
+          <label class="field">
+            Secondary Voice (Blend)
+            <select id="secondaryVoice"></select>
+          </label>
+        </div>
+
+        <div class="slider-label">
+          <span>Voice Blend Ratio</span>
+          <strong id="blendLabel">100% Primary / 0% Secondary</strong>
+        </div>
+        <input id="blendSlider" type="range" min="0" max="100" step="1" value="0" />
+
+        <div class="preset-row">
+          <button class="preset-chip" type="button" data-preset="heart_natural">Heart Natural (72% Heart + 28% Bella)</button>
+          <button class="preset-chip" type="button" data-preset="michael_natural">Michael Natural (65% Michael + 35% Adam)</button>
+          <button class="preset-chip" type="button" data-preset="pure">Pure Primary (100%)</button>
+        </div>
+
+        <div class="slider-label">
+          <span>Speaking Rate</span>
+          <strong id="speedLabel">1.00×</strong>
+        </div>
+        <input id="speedSlider" type="range" min="65" max="140" step="1" value="100" />
+
+        <label class="field" style="margin-top: 12px;">
+          Text or SSML to Speak
+          <textarea id="speechInput">Welcome to the Neural System Voice Hub, where you can switch between ultra-fast CPU models and realistic Kokoro voice blends in a single click. Dual-budget chunking starts speaking within milliseconds while keeping natural multi-sentence prosody across macOS, Windows, Android, and iPadOS.</textarea>
+        </label>
+
+        <div class="play-bar">
+          <button id="speakBtn" class="btn primary" type="button">▶ Synthesize &amp; Play</button>
+          <button id="benchCurrentBtn" class="btn" type="button">⚡ Benchmark Active</button>
+          <button id="benchProfilesBtn" class="btn" type="button">📊 Compare 3 Latency Profiles</button>
+        </div>
+
+        <audio id="audioPlayer" controls></audio>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">TTFA (Chunk 1)</div>
+            <div class="kpi-val" id="kpiTtfa">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">CPU RTF</div>
+            <div class="kpi-val" id="kpiRtf">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Audio Length</div>
+            <div class="kpi-val" id="kpiDur">—</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Peak / Chunks</div>
+            <div class="kpi-val" id="kpiPeak">—</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Click-to-Switch Latency Profile</h2>
+            <div class="panel-sub">Controls dual-budget streaming chunking &amp; edge silence caps</div>
+          </div>
+        </div>
+
+        <div class="profile-pills" id="profilePills"></div>
+
+        <details class="advanced">
+          <summary>Fine-Tune Chunking &amp; Edge Silence Overrides</summary>
+          <div class="control-row" style="margin-top: 12px;">
+            <label class="field">
+              First Chunk Max Chars
+              <input id="ovFirstChunk" type="number" min="25" max="400" />
+            </label>
+            <label class="field">
+              Follow-on Chunk Max Chars
+              <input id="ovMaxChunk" type="number" min="60" max="800" />
+            </label>
+          </div>
+          <div class="control-row">
+            <label class="field">
+              Leading Silence Cap (ms)
+              <input id="ovLeadSil" type="number" min="0" max="200" />
+            </label>
+            <label class="field">
+              Trailing Silence Cap (ms)
+              <input id="ovTrailSil" type="number" min="20" max="800" />
+            </label>
+          </div>
+          <div class="play-bar">
+            <button id="applyOvBtn" class="btn primary" type="button">Apply Overrides</button>
+            <button id="resetOvBtn" class="btn" type="button">Reset to Profile Defaults</button>
+          </div>
+        </details>
+
+        <div id="installGuideBox" class="guide-box"></div>
+      </section>
+    </div>
+
+    <!-- Model Picker Cards -->
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Click-to-Switch Neural TTS Models</h2>
+          <div class="panel-sub" id="catalogMeta">Loading catalog/models.json…</div>
+        </div>
+        <div class="tier-tabs" id="tierTabs">
+          <button class="tier-tab active" data-tier="all" type="button">All Tiers</button>
+          <button class="tier-tab" data-tier="ultra-fast-cpu" type="button">Ultra-Fast CPU</button>
+          <button class="tier-tab" data-tier="balanced" type="button">Balanced</button>
+          <button class="tier-tab" data-tier="studio" type="button">Studio</button>
+        </div>
+      </div>
+      <div class="model-grid" id="modelGrid"></div>
+    </section>
+
+    <!-- Live CPU Benchmark Charts -->
+    <section class="panel bench-section">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Live CPU Latency &amp; RTF Benchmark Charts</h2>
+          <div class="panel-sub">Real wall-clock timing on this machine's CPU (lower TTFA &amp; RTF = faster)</div>
+        </div>
+        <button id="benchTiersBtn" class="btn" type="button">🚀 Benchmark Tier Leaders</button>
+      </div>
+      <div class="chart-grid">
+        <div>
+          <strong style="font-size: 0.88rem;">Time-to-First-Audio (TTFA ms)</strong>
+          <div class="bar-list" id="ttfaChart">
+            <div class="panel-sub">Run a benchmark above to populate live CPU TTFA measurements.</div>
+          </div>
+        </div>
+        <div>
+          <strong style="font-size: 0.88rem;">Real-Time Factor (RTF · &lt;1.0 = faster than real time)</strong>
+          <div class="bar-list" id="rtfChart">
+            <div class="panel-sub">Run a benchmark above to populate live CPU RTF measurements.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const state = {
+      models: [],
+      profiles: [],
+      current: null,
+      tierFilter: "all",
+      benchmarks: [],
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+        ...opts,
+      });
+      if (!res.ok) {
+        const err = await res.text();
+        throw new Error(err || `HTTP ${res.status}`);
+      }
+      return res;
+    }
+
+    function renderProfiles() {
+      const container = $("profilePills");
+      container.innerHTML = "";
+      state.profiles.forEach((p) => {
+        const active = state.current && state.current.selection.profile_id === p.id;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pill" + (active ? " active" : "");
+        btn.innerHTML = `
+          <div class="pill-name">${p.name}</div>
+          <div class="pill-meta">Chunk1: ${p.first_chunk_chars}c · Max: ${p.max_chunk_chars}c · Target: ${p.target_ttfa_ms}ms</div>
+        `;
+        btn.onclick = () => selectUpdate({ profile_id: p.id, reset_overrides: true });
+        container.appendChild(btn);
+      });
+    }
+
+    function renderModels() {
+      const grid = $("modelGrid");
+      grid.innerHTML = "";
+      const filtered = state.models.filter(
+        (m) => state.tierFilter === "all" || m.tier === state.tierFilter
+      );
+      filtered.forEach((m) => {
+        const isActive = state.current && state.current.selection.model_id === m.id;
+        const card = document.createElement("div");
+        card.className = "model-card" + (isActive ? " active" : "");
+        const tierLabel = m.tier.replace(/-/g, " ");
+        const modeLabel = m.backend.ready
+          ? "● ONNX CPU Ready"
+          : (m.backend.runtime_installed ? "◐ Preview (Weights needed)" : "○ Preview Synth");
+        const utmos = m.utmos_est ? `<span class="stat-pill">UTMOS ${m.utmos_est}</span>` : "";
+        card.innerHTML = `
+          <div class="model-top">
+            <div class="model-name">${m.name}</div>
+            <span class="tier-badge tier-${m.tier}">${tierLabel}</span>
+          </div>
+          <div class="model-desc">${m.description || m.architecture || ""}</div>
+          <div class="model-stats">
+            <span class="stat-pill">${m.params_m}M params</span>
+            <span class="stat-pill">${m.disk_mb} MB</span>
+            <span class="stat-pill">CPU RTF ~${m.cpu_rtf_est}</span>
+            ${utmos}
+          </div>
+          <div class="model-footer">
+            <span>${modeLabel}</span>
+            <span>${(m.sample_rate_hz / 1000).toFixed(1)} kHz · ${m.license.split(" ")[0]}</span>
+          </div>
+        `;
+        card.onclick = () => selectUpdate({ model_id: m.id });
+        grid.appendChild(card);
+      });
+    }
+
+    function syncVoiceControls() {
+      if (!state.current) return;
+      const sel = state.current.selection;
+      const model = state.current.active_model;
+      const voices = model.voices && model.voices.length ? model.voices : ["af_heart"];
+
+      const pSelect = $("primaryVoice");
+      const sSelect = $("secondaryVoice");
+      pSelect.innerHTML = "";
+      sSelect.innerHTML = '<option value="">(None — single voice)</option>';
+
+      voices.forEach((v) => {
+        const opt1 = document.createElement("option");
+        opt1.value = v;
+        opt1.textContent = v;
+        pSelect.appendChild(opt1);
+
+        const opt2 = document.createElement("option");
+        opt2.value = v;
+        opt2.textContent = v;
+        sSelect.appendChild(opt2);
+      });
+
+      if (!voices.includes(sel.primary_voice)) {
+        const extra = document.createElement("option");
+        extra.value = sel.primary_voice;
+        extra.textContent = sel.primary_voice;
+        pSelect.appendChild(extra);
+      }
+      pSelect.value = sel.primary_voice;
+      sSelect.value = sel.secondary_voice || "";
+
+      const pct2 = Math.round((sel.blend_weight || 0) * 100);
+      $("blendSlider").value = pct2;
+      $("blendLabel").textContent = `${100 - pct2}% Primary / ${pct2}% Secondary`;
+
+      const speedPct = Math.round((sel.speed || 1.0) * 100);
+      $("speedSlider").value = speedPct;
+      $("speedLabel").textContent = `${(sel.speed || 1.0).toFixed(2)}×`;
+
+      $("voiceSpecBadge").textContent = sel.voice_spec;
+      $("activeSummary").textContent = `Active: ${model.name} · ${state.current.active_profile.name}`;
+      $("modeBadge").textContent = model.backend.ready
+        ? `Engine: ${model.backend.name} (ONNX CPU)`
+        : `Engine: CPU Preview Synth (${model.backend.name} fallback)`;
+      $("modeBadge").className = "badge " + (model.backend.ready ? "ok" : "warn");
+
+      const bud = state.current.effective_budget;
+      $("ovFirstChunk").value = bud.first_chunk_chars;
+      $("ovMaxChunk").value = bud.max_chunk_chars;
+      $("ovLeadSil").value = bud.leading_silence_ms;
+      $("ovTrailSil").value = bud.sentence_trailing_ms;
+    }
+
+    function renderCharts() {
+      const ttfaBox = $("ttfaChart");
+      const rtfBox = $("rtfChart");
+      if (!state.benchmarks.length) return;
+
+      const maxTtfa = Math.max(...state.benchmarks.map((b) => b.ttfa_ms), 10);
+      const maxRtf = Math.max(...state.benchmarks.map((b) => b.rtf), 0.1);
+
+      ttfaBox.innerHTML = "";
+      rtfBox.innerHTML = "";
+
+      state.benchmarks.slice(-8).forEach((b) => {
+        const label = `${b.model_id} [${b.profile_id}]`;
+
+        const tRow = document.createElement("div");
+        tRow.className = "bar-item";
+        tRow.innerHTML = `
+          <div class="bar-head">
+            <span>${label}</span>
+            <strong>${b.ttfa_ms.toFixed(1)} ms (target ${b.target_ttfa_ms} ms)</strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.max(4, (b.ttfa_ms / maxTtfa) * 100)}%"></div></div>
+        `;
+        ttfaBox.appendChild(tRow);
+
+        const rRow = document.createElement("div");
+        rRow.className = "bar-item";
+        const speedX = b.rtf > 0 ? (1 / b.rtf).toFixed(1) + "× RT" : "instant";
+        rRow.innerHTML = `
+          <div class="bar-head">
+            <span>${label} (${b.engine_mode})</span>
+            <strong>RTF ${b.rtf.toFixed(4)} (${speedX})</strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill rtf" style="width:${Math.max(4, (b.rtf / maxRtf) * 100)}%"></div></div>
+        `;
+        rtfBox.appendChild(rRow);
+      });
+    }
+
+    function updateKpis(metrics) {
+      $("kpiTtfa").textContent = `${metrics.ttfa_ms.toFixed(1)} ms`;
+      $("kpiRtf").textContent = metrics.rtf.toFixed(4);
+      $("kpiDur").textContent = `${metrics.audio_duration_s.toFixed(2)} s`;
+      $("kpiPeak").textContent = `${metrics.peak_amplitude.toFixed(2)} · ${metrics.chunk_count}ch`;
+    }
+
+    async function selectUpdate(payload) {
+      try {
+        const res = await api("/api/select", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        state.current = await res.json();
+        renderProfiles();
+        renderModels();
+        syncVoiceControls();
+        showToast(`Switched to ${state.current.active_model.name} (${state.current.selection.profile_id})`);
+      } catch (e) {
+        showToast("Error: " + e.message);
+      }
+    }
+
+    async function synthesizeAndPlay() {
+      const btn = $("speakBtn");
+      btn.disabled = true;
+      btn.textContent = "Synthesizing…";
+      try {
+        const text = $("speechInput").value.trim();
+        if (!text) return;
+        const sel = state.current.selection;
+        const res = await api("/v1/audio/speech", {
+          method: "POST",
+          body: JSON.stringify({
+            model: sel.model_id,
+            input: text,
+            voice: sel.voice_spec,
+            speed: sel.speed,
+            profile: sel.profile_id,
+            response_format: "wav",
+          }),
+        });
+        const ttfa = parseFloat(res.headers.get("X-TTFA-Ms") || "0");
+        const rtf = parseFloat(res.headers.get("X-RTF") || "0");
+        const dur = parseFloat(res.headers.get("X-Audio-Duration-S") || "0");
+        const chunks = parseInt(res.headers.get("X-Chunk-Count") || "1", 10);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const player = $("audioPlayer");
+        player.src = url;
+        player.play().catch(() => {});
+
+        updateKpis({ ttfa_ms: ttfa, rtf, audio_duration_s: dur, peak_amplitude: 0.95, chunk_count: chunks });
+        showToast(`Synthesized ${dur.toFixed(2)}s audio (TTFA ${ttfa.toFixed(1)} ms, RTF ${rtf.toFixed(4)})`);
+      } catch (e) {
+        showToast("Synthesis failed: " + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "▶ Synthesize & Play";
+      }
+    }
+
+    async function runBenchmark(modelIds, profileIds) {
+      try {
+        const text = $("speechInput").value.trim();
+        const res = await api("/api/benchmark", {
+          method: "POST",
+          body: JSON.stringify({
+            text,
+            model_ids: modelIds,
+            profile_ids: profileIds,
+            include_audio: true,
+          }),
+        });
+        const data = await res.json();
+        data.results.forEach((r) => state.benchmarks.push(r));
+        renderCharts();
+        if (data.results.length) {
+          const last = data.results[0];
+          updateKpis(last);
+          if (last.audio_wav_base64) {
+            const player = $("audioPlayer");
+            player.src = "data:audio/wav;base64," + last.audio_wav_base64;
+          }
+        }
+        showToast(`Completed ${data.results.length} CPU benchmark run(s)`);
+      } catch (e) {
+        showToast("Benchmark error: " + e.message);
+      }
+    }
+
+    async function showInstallGuide() {
+      const box = $("installGuideBox");
+      try {
+        const res = await api("/api/install-default", {
+          method: "POST",
+          body: JSON.stringify({
+            model_id: state.current.selection.model_id,
+            download_weights: false,
+          }),
+        });
+        const data = await res.json();
+        const g = data.os_guide;
+        box.style.display = "block";
+        box.innerHTML = `
+          <strong>${g.title}</strong>
+          <code>${g.command}</code>
+          <ol style="margin:6px 0 10px;padding-left:18px;">
+            ${g.steps.map((s) => `<li>${s}</li>`).join("")}
+          </ol>
+          <div class="play-bar">
+            <button id="dlWeightsBtn" class="btn primary" type="button">⬇ Download Kokoro ONNX Weights (~140 MB)</button>
+          </div>
+        `;
+        $("dlWeightsBtn").onclick = async () => {
+          $("dlWeightsBtn").disabled = true;
+          $("dlWeightsBtn").textContent = "Downloading weights…";
+          const dlRes = await api("/api/install-default", {
+            method: "POST",
+            body: JSON.stringify({ model_id: state.current.selection.model_id, download_weights: true }),
+          });
+          const dlData = await dlRes.json();
+          if (dlData.ok) {
+            showToast("Weights downloaded! Reloading models…");
+            await loadAll();
+          } else {
+            showToast(dlData.download_error || "Download info shown");
+          }
+          $("dlWeightsBtn").disabled = false;
+          $("dlWeightsBtn").textContent = "⬇ Download Kokoro ONNX Weights";
+        };
+      } catch (e) {
+        showToast("Install check failed: " + e.message);
+      }
+    }
+
+    async function loadAll() {
+      const [healthRes, modelsRes, profilesRes, stateRes] = await Promise.all([
+        api("/api/health"),
+        api("/api/models"),
+        api("/api/profiles"),
+        api("/api/state"),
+      ]);
+      const health = await healthRes.json();
+      const modelsData = await modelsRes.json();
+      const profilesData = await profilesRes.json();
+      state.current = await stateRes.json();
+      state.models = modelsData.models;
+      state.profiles = profilesData.profiles;
+
+      $("hostBadge").textContent = `${health.host.os} ${health.host.arch} · ${health.host.cpu_count} CPUs`;
+      $("catalogMeta").textContent = `${state.models.length} curated models · source: ${modelsData.catalog_source.split("/").slice(-2).join("/")}`;
+      renderProfiles();
+      renderModels();
+      syncVoiceControls();
+    }
+
+    // Event bindings
+    $("themeBtn").onclick = () => {
+      const html = document.documentElement;
+      const isDark = html.getAttribute("data-theme") === "dark";
+      html.setAttribute("data-theme", isDark ? "light" : "dark");
+      $("themeBtn").textContent = isDark ? "Dark Mode" : "Light Mode";
+    };
+
+    $("primaryVoice").onchange = () => selectUpdate({ primary_voice: $("primaryVoice").value });
+    $("secondaryVoice").onchange = () => {
+      const sec = $("secondaryVoice").value;
+      if (!sec) {
+        selectUpdate({ clear_secondary_voice: true, blend_weight: 0.0 });
+      } else {
+        const w = Math.max(0.25, parseInt($("blendSlider").value, 10) / 100 || 0.28);
+        selectUpdate({ secondary_voice: sec, blend_weight: w });
+      }
+    };
+    $("blendSlider").oninput = () => {
+      const pct2 = parseInt($("blendSlider").value, 10);
+      $("blendLabel").textContent = `${100 - pct2}% Primary / ${pct2}% Secondary`;
+    };
+    $("blendSlider").onchange = () => {
+      const pct2 = parseInt($("blendSlider").value, 10) / 100;
+      const sec = $("secondaryVoice").value;
+      selectUpdate({
+        secondary_voice: sec || undefined,
+        clear_secondary_voice: !sec,
+        blend_weight: sec ? pct2 : 0.0,
+      });
+    };
+    $("speedSlider").oninput = () => {
+      $("speedLabel").textContent = `${(parseInt($("speedSlider").value, 10) / 100).toFixed(2)}×`;
+    };
+    $("speedSlider").onchange = () => {
+      selectUpdate({ speed: parseInt($("speedSlider").value, 10) / 100 });
+    };
+
+    document.querySelectorAll(".preset-chip").forEach((chip) => {
+      chip.onclick = () => {
+        const p = chip.dataset.preset;
+        if (p === "heart_natural") {
+          selectUpdate({ primary_voice: "af_heart", secondary_voice: "af_bella", blend_weight: 0.28, speed: 0.98 });
+        } else if (p === "michael_natural") {
+          selectUpdate({ primary_voice: "am_michael", secondary_voice: "am_adam", blend_weight: 0.35, speed: 0.98 });
+        } else {
+          selectUpdate({ clear_secondary_voice: true, blend_weight: 0.0, speed: 1.0 });
+        }
+      };
+    });
+
+    document.querySelectorAll(".tier-tab").forEach((tab) => {
+      tab.onclick = () => {
+        document.querySelectorAll(".tier-tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        state.tierFilter = tab.dataset.tier;
+        renderModels();
+      };
+    });
+
+    $("applyOvBtn").onclick = () => {
+      selectUpdate({
+        first_chunk_chars: parseInt($("ovFirstChunk").value, 10),
+        max_chunk_chars: parseInt($("ovMaxChunk").value, 10),
+        leading_silence_ms: parseInt($("ovLeadSil").value, 10),
+        trailing_silence_ms: parseInt($("ovTrailSil").value, 10),
+      });
+    };
+    $("resetOvBtn").onclick = () => selectUpdate({ reset_overrides: true });
+
+    $("speakBtn").onclick = synthesizeAndPlay;
+    $("benchCurrentBtn").onclick = () => runBenchmark([state.current.selection.model_id], [state.current.selection.profile_id]);
+    $("benchProfilesBtn").onclick = () => runBenchmark([state.current.selection.model_id], ["ultra-low", "balanced", "studio"]);
+    $("benchTiersBtn").onclick = () => {
+      const picks = ["paradee-8m-int8", "piper-vits-en-medium", "kokoro-82m-onnx-int8", "kokoro-82m-onnx"]
+        .filter((id) => state.models.some((m) => m.id === id));
+      runBenchmark(picks.length ? picks : [state.current.selection.model_id], [state.current.selection.profile_id]);
+    };
+    $("installBtn").onclick = showInstallGuide;
+
+    loadAll().catch((err) => showToast("Failed to load hub: " + err.message));
+  </script>
+</body>
+</html>

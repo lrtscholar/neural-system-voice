@@ -1,0 +1,91 @@
+name: NeuralSystemVoicePad
+options:
+  bundleIdPrefix: com.neuralsystemvoice
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SUPPORTS_MACCATALYST: "NO"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    # Set your Apple Development Team ID in Xcode Signing & Capabilities or here:
+    # DEVELOPMENT_TEAM: XXXXXXXXXX
+
+targets:
+  NeuralSystemVoicePad:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+    dependencies:
+      - target: SpeechProviderExtension
+        embed: true
+    entitlements:
+      path: App/NeuralSystemVoicePad.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.neuralsystemvoice.shared
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Neural System Voice
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIRequiresFullScreen: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.neuralsystemvoice.ipados
+
+  SpeechProviderExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Extension
+      - Shared
+    entitlements:
+      path: Extension/SpeechProviderExtension.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.neuralsystemvoice.shared
+    info:
+      path: Extension/Info.plist
+      properties:
+        CFBundleDisplayName: Neural Voice Speech Provider
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.AudioUnit
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).AudioUnitFactory
+          NSExtensionAttributes:
+            AudioComponents:
+              - description: Neural System Voice on-device TTS provider
+                manufacturer: NsvX
+                name: "Neural System Voice: SpeechProvider"
+                sandboxSafe: true
+                subtype: nsvp
+                tags:
+                  - Speech Synthesizer
+                type: ausp
+                version: 65536
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.neuralsystemvoice.ipados.speechprovider

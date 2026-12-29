@@ -1,0 +1,97 @@
+# =============================================================================
+# Neural System Voice — .gitignore
+# Never commit large model weights, virtual environments, or build artifacts.
+# =============================================================================
+
+# --- Neural model weights & binary archives ---
+*.safetensors
+*.onnx
+*.onnx.data
+*.npz
+*.npy
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.gguf
+*.mlmodelc/
+*.mlpackage/
+*.tar.bz2
+*.tar.gz
+*.zip
+*.dmg
+*.pkg
+*.ipa
+*.apk
+*.aab
+*.wav
+*.mp3
+*.flac
+models/
+weights/
+downloads/
+Resources/*.safetensors
+Resources/*.npz
+Resources/*.onnx
+
+# --- Python / Hub ---
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+hub/cache/
+hub/models/
+
+# --- macOS / iPadOS / Xcode / Swift ---
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+.build/
+.swiftpm/
+*.xcuserstate
+xcuserdata/
+*.ipa
+*.dSYM.zip
+*.dSYM
+App/Info.plist
+App/*.entitlements
+Extension/Info.plist
+Extension/*.entitlements
+
+# --- Windows / .NET ---
+platforms/windows/**/bin/
+platforms/windows/**/obj/
+platforms/windows/**/*.user
+platforms/windows/**/*.suo
+.vs/
+
+# --- Android / Gradle / Kotlin ---
+.gradle/
+build/
+platforms/android/build/
+platforms/android/app/build/
+platforms/android/local.properties
+platforms/android/.idea/
+*.iml
+*.jks
+*.keystore
+
+# --- OS & Editor clutter ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.log

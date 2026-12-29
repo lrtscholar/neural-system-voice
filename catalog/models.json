@@ -1,0 +1,896 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-29",
+  "default_model_by_platform": {
+    "macos": "kokoro-82m-mlx",
+    "windows": "kokoro-82m-onnx-int8",
+    "android": "kokoro-82m-onnx-int8",
+    "ipados": "kokoro-82m-mlx"
+  },
+  "default_ultra_fast_by_platform": {
+    "macos": "paradee-8m-int8",
+    "windows": "piper-vits-en-medium",
+    "android": "kittentts-nano-int8",
+    "ipados": "paradee-8m-int8"
+  },
+  "latency_profiles": {
+    "ultra-low": {
+      "id": "ultra-low",
+      "name": "Ultra-Low Latency",
+      "description": "Fastest Time-to-First-Audio for screen readers, UI feedback, and slow or thermally constrained CPUs. Aggressive first-clause chunking with tight silence trimming.",
+      "first_chunk_chars": 48,
+      "max_chunk_chars": 160,
+      "leading_silence_ms": 8,
+      "trailing_silence_ms": 20,
+      "target_ttfa_ms": 120,
+      "crossfade_ms": 8
+    },
+    "balanced": {
+      "id": "balanced",
+      "name": "Balanced (Recommended)",
+      "description": "Clause-aware natural prosody with responsive sub-250 ms warm TTFA. Ideal daily default for system-wide TTS on macOS, Windows, Android, and iPadOS.",
+      "first_chunk_chars": 90,
+      "max_chunk_chars": 240,
+      "leading_silence_ms": 15,
+      "trailing_silence_ms": 45,
+      "target_ttfa_ms": 220,
+      "crossfade_ms": 12
+    },
+    "studio": {
+      "id": "studio",
+      "name": "Studio / Expressive",
+      "description": "Full-sentence context window for optimal breath cadence, emotional continuity, and long-form narration, audiobooks, and dialogue.",
+      "first_chunk_chars": 180,
+      "max_chunk_chars": 420,
+      "leading_silence_ms": 30,
+      "trailing_silence_ms": 90,
+      "target_ttfa_ms": 500,
+      "crossfade_ms": 18
+    }
+  },
+  "models": [
+    {
+      "id": "paradee-8m-int8",
+      "name": "Paradee-8M (INT8 ONNX)",
+      "tier": "ultra-fast-cpu",
+      "params_m": 7.9,
+      "disk_mb": 9,
+      "ram_mb": 64,
+      "cpu_rtf_est": 0.02,
+      "apple_silicon_rtf_est": 0.01,
+      "license": "Apache-2.0",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "onnx-cpu",
+        "sherpa-onnx",
+        "wasm"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados"
+      ],
+      "default_voices": [
+        "af_heart"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3",
+        "onnx": "https://huggingface.co/sahilmahendrakar/Paradee-8M-v1.3/tree/main"
+      },
+      "recommended_profile": "ultra-low",
+      "architecture": "Kokoro-distilled non-autoregressive decoder",
+      "languages": [
+        "en"
+      ],
+      "supports_voice_cloning": false,
+      "supports_voice_blending": false,
+      "utmos_est": 4.05,
+      "wer_pct_est": 3.4,
+      "notes": "Single-voice Kokoro-82M distillation running ~50-62x real-time on a single CPU thread; ideal for ultra-old laptops, Raspberry Pi, and budget Android phones."
+    },
+    {
+      "id": "kittentts-nano-int8",
+      "name": "KittenTTS Nano (INT8 ONNX)",
+      "tier": "ultra-fast-cpu",
+      "params_m": 15.0,
+      "disk_mb": 24,
+      "ram_mb": 110,
+      "cpu_rtf_est": 0.13,
+      "apple_silicon_rtf_est": 0.04,
+      "license": "Apache-2.0",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "onnx-cpu",
+        "wasm"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados"
+      ],
+      "default_voices": [
+        "Bella",
+        "Jasper",
+        "Luna",
+        "Bruno",
+        "Rosie",
+        "Hugo",
+        "Kiki",
+        "Leo"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/KittenML",
+        "github": "https://github.com/KittenML/KittenTTS"
+      },
+      "recommended_profile": "ultra-low",
+      "architecture": "Lightweight StyleTTS 2-inspired ONNX",
+      "languages": [
+        "en"
+      ],
+      "supports_voice_cloning": false,
+      "supports_voice_blending": false,
+      "utmos_est": 3.95,
+      "wer_pct_est": 3.6,
+      "notes": "Multi-voice 15M-parameter edge model (also available in 40M Micro and 80M Mini). 7-8x real-time on low-power CPUs with tiny 24 MB INT8 footprint."
+    },
+    {
+      "id": "piper-vits-en-medium",
+      "name": "Piper VITS (English Medium ONNX)",
+      "tier": "ultra-fast-cpu",
+      "params_m": 20.0,
+      "disk_mb": 63,
+      "ram_mb": 140,
+      "cpu_rtf_est": 0.08,
+      "apple_silicon_rtf_est": 0.03,
+      "license": "GPL-3.0 (engine) / CC0-1.0 & MIT (voices)",
+      "sample_rate_hz": 22050,
+      "runtimes": [
+        "onnx-cpu",
+        "sherpa-onnx"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados"
+      ],
+      "default_voices": [
+        "en_US-lessac-medium",
+        "en_US-amy-medium",
+        "en_US-ryan-medium",
+        "en_GB-alba-medium"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/rhasspy/piper-voices",
+        "github": "https://github.com/OHF-Voice/piper1-gpl"
+      },
+      "recommended_profile": "ultra-low",
+      "architecture": "VITS (Variational Inference with adversarial learning)",
+      "languages": [
+        "en",
+        "de",
+        "es",
+        "fr",
+        "it",
+        "pt",
+        "nl",
+        "pl",
+        "ru",
+        "zh",
+        "35+ total"
+      ],
+      "supports_voice_cloning": false,
+      "supports_voice_blending": false,
+      "utmos_est": 3.85,
+      "wer_pct_est": 3.2,
+      "notes": "Battle-tested low-resource baseline with 35+ languages and deterministic espeak-ng phonemization; runs smoothly even on dual-core CPUs and older Android hardware."
+    },
+    {
+      "id": "supertonic-3-onnx",
+      "name": "Supertonic 3 (5-Step Flow ONNX)",
+      "tier": "ultra-fast-cpu",
+      "params_m": 99.0,
+      "disk_mb": 400,
+      "ram_mb": 520,
+      "cpu_rtf_est": 0.31,
+      "apple_silicon_rtf_est": 0.08,
+      "license": "OpenRAIL-M (weights) / MIT (SDK)",
+      "sample_rate_hz": 44100,
+      "runtimes": [
+        "onnx-cpu",
+        "onnx-directml",
+        "onnx-coreml"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados"
+      ],
+      "default_voices": [
+        "F1",
+        "F2",
+        "F3",
+        "F4",
+        "F5",
+        "M1",
+        "M2",
+        "M3",
+        "M4",
+        "M5"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/Supertone",
+        "github": "https://github.com/supertone-inc/supertonic"
+      },
+      "recommended_profile": "ultra-low",
+      "architecture": "4-stage Euler flow-matching ONNX pipeline",
+      "languages": [
+        "en",
+        "ko",
+        "ja",
+        "es",
+        "fr",
+        "de",
+        "pt",
+        "ar",
+        "hi",
+        "ru",
+        "31 total"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "utmos_est": 4.22,
+      "wer_pct_est": 2.6,
+      "notes": "Native 44.1 kHz output across 31 languages with configurable step count (5-step sweet spot achieves ~3.2x RT on CPU; avoid 2-step due to slurring)."
+    },
+    {
+      "id": "kokoro-82m-onnx-int8",
+      "name": "Kokoro-82M (INT8 ONNX)",
+      "tier": "ultra-fast-cpu",
+      "params_m": 82.0,
+      "disk_mb": 142,
+      "ram_mb": 320,
+      "cpu_rtf_est": 0.34,
+      "apple_silicon_rtf_est": 0.07,
+      "license": "Apache-2.0",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "onnx-cpu",
+        "sherpa-onnx",
+        "onnx-directml",
+        "onnx-nnapi"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados"
+      ],
+      "default_voices": [
+        "af_heart",
+        "af_bella",
+        "af_nicole",
+        "af_sarah",
+        "af_sky",
+        "am_adam",
+        "am_michael",
+        "bf_emma",
+        "bm_george"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX",
+        "github": "https://github.com/thewh1teagle/kokoro-onnx"
+      },
+      "recommended_profile": "ultra-low",
+      "architecture": "StyleTTS 2 + ISTFTNet (decoder-only, INT8 quantized)",
+      "languages": [
+        "en-US",
+        "en-GB",
+        "ja",
+        "zh",
+        "es",
+        "fr",
+        "hi",
+        "it",
+        "pt-BR"
+      ],
+      "supports_voice_cloning": false,
+      "supports_voice_blending": true,
+      "utmos_est": 4.38,
+      "wer_pct_est": 2.1,
+      "notes": "Best naturalness-per-MB on x86/ARM CPUs (~114 MB INT8 graph + ~28 MB voices-v1.0.bin). Recommended CPU default for Windows and Android."
+    },
+    {
+      "id": "kokoro-82m-onnx",
+      "name": "Kokoro-82M (FP16/FP32 ONNX)",
+      "tier": "balanced",
+      "params_m": 82.0,
+      "disk_mb": 192,
+      "ram_mb": 480,
+      "cpu_rtf_est": 0.51,
+      "apple_silicon_rtf_est": 0.09,
+      "license": "Apache-2.0",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "onnx-cpu",
+        "onnx-directml",
+        "onnx-coreml",
+        "sherpa-onnx"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados"
+      ],
+      "default_voices": [
+        "af_heart",
+        "af_bella",
+        "af_nicole",
+        "af_sarah",
+        "af_sky",
+        "am_adam",
+        "am_michael",
+        "bf_emma",
+        "bm_george"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "onnx": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX",
+        "github": "https://github.com/thewh1teagle/kokoro-onnx"
+      },
+      "recommended_profile": "balanced",
+      "architecture": "StyleTTS 2 + ISTFTNet (decoder-only, FP16/FP32)",
+      "languages": [
+        "en-US",
+        "en-GB",
+        "ja",
+        "zh",
+        "es",
+        "fr",
+        "hi",
+        "it",
+        "pt-BR"
+      ],
+      "supports_voice_cloning": false,
+      "supports_voice_blending": true,
+      "utmos_est": 4.45,
+      "wer_pct_est": 1.9,
+      "notes": "Gold-standard sub-100M prosody (UTMOS ~4.45) with full speaker-embedding interpolation (e.g., 0.72 af_heart + 0.28 af_bella). FP16 ~164 MB (+28 MB voices); FP32 ~326 MB."
+    },
+    {
+      "id": "kokoro-82m-mlx",
+      "name": "Kokoro-82M (Native MLX Apple Silicon)",
+      "tier": "balanced",
+      "params_m": 82.0,
+      "disk_mb": 195,
+      "ram_mb": 420,
+      "cpu_rtf_est": 0.78,
+      "apple_silicon_rtf_est": 0.04,
+      "license": "Apache-2.0",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "mlx",
+        "coreml"
+      ],
+      "platforms": [
+        "macos",
+        "ipados"
+      ],
+      "default_voices": [
+        "heart_natural",
+        "af_heart",
+        "af_bella",
+        "af_nicole",
+        "af_sarah",
+        "af_sky",
+        "am_adam",
+        "bf_emma"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/mlx-community/Kokoro-82M-bf16",
+        "base_weights": "https://huggingface.co/hexgrad/Kokoro-82M"
+      },
+      "recommended_profile": "balanced",
+      "architecture": "StyleTTS 2 + ISTFTNet on Apple MLX Metal",
+      "languages": [
+        "en-US",
+        "en-GB",
+        "ja",
+        "zh",
+        "es",
+        "fr",
+        "hi",
+        "it",
+        "pt-BR"
+      ],
+      "supports_voice_cloning": false,
+      "supports_voice_blending": true,
+      "utmos_est": 4.45,
+      "wer_pct_est": 1.9,
+      "notes": "Native Metal/MLX execution on Apple Silicon achieving 15-36x real-time (RTF ~0.03-0.06) and <200 ms warm TTFA inside AVSpeechSynthesisProviderAudioUnit."
+    },
+    {
+      "id": "pocket-tts-100m",
+      "name": "Kyutai Pocket TTS (100M)",
+      "tier": "balanced",
+      "params_m": 100.0,
+      "disk_mb": 220,
+      "ram_mb": 450,
+      "cpu_rtf_est": 0.42,
+      "apple_silicon_rtf_est": 0.16,
+      "license": "MIT",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "onnx-cpu",
+        "pytorch-cpu",
+        "wasm"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados"
+      ],
+      "default_voices": [
+        "alba",
+        "marius",
+        "javert",
+        "jean",
+        "fantine",
+        "cosette",
+        "eponine",
+        "azelma"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/kyutai/pocket-tts",
+        "github": "https://github.com/kyutai-labs/pocket-tts"
+      },
+      "recommended_profile": "balanced",
+      "architecture": "Causal Transformer + 1-step LSD Flow Head + 12.5 Hz Mimi Codec",
+      "languages": [
+        "en"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "utmos_est": 4.30,
+      "wer_pct_est": 2.3,
+      "notes": "MIT-licensed CPU-first continuous audio LM with ~200 ms streaming TTFA, ~6x real-time on M4 CPU, and zero-shot voice cloning via cached speaker KV states."
+    },
+    {
+      "id": "neutts-air-q4",
+      "name": "Neuphonic NeuTTS-Air (Q4 GGUF)",
+      "tier": "balanced",
+      "params_m": 748.0,
+      "disk_mb": 480,
+      "ram_mb": 600,
+      "cpu_rtf_est": 0.48,
+      "apple_silicon_rtf_est": 0.18,
+      "license": "Apache-2.0",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "llama-cpp-cpu",
+        "onnx-cpu",
+        "mlx"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android"
+      ],
+      "default_voices": [
+        "dave",
+        "jo",
+        "zero_shot_clone"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/neuphonic/neutts-air",
+        "gguf_q4": "https://huggingface.co/neuphonic/neutts-air-q4-gguf",
+        "gguf_q8": "https://huggingface.co/neuphonic/neutts-air-q8-gguf"
+      },
+      "recommended_profile": "balanced",
+      "architecture": "Qwen2-0.5B Speech LM + NeuCodec (24 kHz)",
+      "languages": [
+        "en"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "utmos_est": 4.32,
+      "wer_pct_est": 2.5,
+      "notes": "Instant 3-second zero-shot voice cloning on CPU via llama.cpp GGUF Q4 (~480 MB disk, 400-600 MB RAM, sub-0.5 RTF on Intel i5 / Raspberry Pi 5)."
+    },
+    {
+      "id": "zipvoice-distill-123m",
+      "name": "k2-fsa ZipVoice-Distill (123M)",
+      "tier": "balanced",
+      "params_m": 123.0,
+      "disk_mb": 158,
+      "ram_mb": 970,
+      "cpu_rtf_est": 1.22,
+      "apple_silicon_rtf_est": 0.19,
+      "license": "Apache-2.0",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "gguf-cpu",
+        "onnx-cpu",
+        "pytorch-cuda",
+        "pytorch-mps"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "default_voices": [
+        "zero_shot_clone"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/k2-fsa/ZipVoice",
+        "github": "https://github.com/k2-fsa/ZipVoice"
+      },
+      "recommended_profile": "balanced",
+      "architecture": "Zipformer Flow-Matching + Vocos (4-NFE distilled)",
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "utmos_est": 4.34,
+      "wer_pct_est": 1.8,
+      "notes": "Ultra-fast flow-matching zero-shot TTS (~0.012 RTF on GPU, ~1.22 RTF on CPU at 4-NFE, ~158 MB Q8_0 GGUF). Includes ZipVoice-Dialog for two-speaker synthesis."
+    },
+    {
+      "id": "chatterbox-turbo-350m",
+      "name": "Resemble AI Chatterbox-Turbo (350M)",
+      "tier": "studio",
+      "params_m": 350.0,
+      "disk_mb": 720,
+      "ram_mb": 2400,
+      "cpu_rtf_est": 1.65,
+      "apple_silicon_rtf_est": 0.15,
+      "license": "MIT",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "mlx",
+        "pytorch-cuda",
+        "pytorch-mps",
+        "onnx-cpu"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "default_voices": [
+        "default_en",
+        "zero_shot_clone"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/ResembleAI/chatterbox",
+        "mlx": "https://huggingface.co/mlx-community/chatterbox-turbo-fp16"
+      },
+      "recommended_profile": "studio",
+      "architecture": "1-step distilled non-autoregressive expressive voice-cloning TTS",
+      "languages": [
+        "en"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "utmos_est": 4.48,
+      "wer_pct_est": 2.0,
+      "notes": "MIT-licensed studio English voice cloner with emotion exaggeration dial and 9 native paralinguistic tags ([laugh], [sigh], [chuckle], [gasp]). Excellent on Apple Silicon MLX."
+    },
+    {
+      "id": "qwen3-tts-12hz-0.6b",
+      "name": "Qwen3-TTS-12Hz (0.6B CustomVoice)",
+      "tier": "studio",
+      "params_m": 600.0,
+      "disk_mb": 1250,
+      "ram_mb": 2600,
+      "cpu_rtf_est": 1.9,
+      "apple_silicon_rtf_est": 0.22,
+      "license": "Apache-2.0",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "mlx",
+        "pytorch-cuda",
+        "vllm-omni",
+        "onnx-cpu"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "default_voices": [
+        "Ryan",
+        "Aiden",
+        "Vivian",
+        "Serena",
+        "Ono_Anna",
+        "Sohee"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice",
+        "base": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base"
+      },
+      "recommended_profile": "studio",
+      "architecture": "12 Hz Discrete Audio Tokenizer + Dual-Track Streaming LM",
+      "languages": [
+        "en",
+        "zh",
+        "ja",
+        "ko",
+        "de",
+        "fr",
+        "ru",
+        "pt",
+        "es",
+        "it"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "utmos_est": 4.52,
+      "wer_pct_est": 1.6,
+      "notes": "Sub-100 ms streaming TTFA on GPU/Apple Silicon with 10-language fluency, natural-language style instruction control, and 3-second zero-shot cloning."
+    },
+    {
+      "id": "qwen3-tts-12hz-1.7b",
+      "name": "Qwen3-TTS-12Hz (1.7B CustomVoice / VoiceDesign)",
+      "tier": "studio",
+      "params_m": 1700.0,
+      "disk_mb": 3500,
+      "ram_mb": 4800,
+      "cpu_rtf_est": 3.8,
+      "apple_silicon_rtf_est": 0.35,
+      "license": "Apache-2.0",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "mlx",
+        "pytorch-cuda",
+        "vllm-omni"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "default_voices": [
+        "Ryan",
+        "Aiden",
+        "Vivian",
+        "Serena",
+        "Uncle_Fu",
+        "Dylan",
+        "Eric",
+        "Ono_Anna",
+        "Sohee"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+        "voice_design": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
+      },
+      "recommended_profile": "studio",
+      "architecture": "12 Hz Audio Tokenizer + 1.7B Multimodal Speech LM",
+      "languages": [
+        "en",
+        "zh",
+        "ja",
+        "ko",
+        "de",
+        "fr",
+        "ru",
+        "pt",
+        "es",
+        "it"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "utmos_est": 4.6,
+      "wer_pct_est": 1.4,
+      "notes": "Top-tier Apache-2.0 open-weights multilingual studio TTS; supports VoiceDesign (creating novel voices from text prompts) and fine-grained emotion prompting."
+    },
+    {
+      "id": "orpheus-3b-ft",
+      "name": "Canopy Labs Orpheus-3B (0.1-ft)",
+      "tier": "studio",
+      "params_m": 3000.0,
+      "disk_mb": 2200,
+      "ram_mb": 4200,
+      "cpu_rtf_est": 4.5,
+      "apple_silicon_rtf_est": 0.45,
+      "license": "Apache-2.0",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "llama-cpp-cpu",
+        "mlx",
+        "pytorch-cuda",
+        "vllm"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "default_voices": [
+        "tara",
+        "leah",
+        "jess",
+        "leo",
+        "dan",
+        "mia",
+        "zac",
+        "zoe"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft"
+      },
+      "recommended_profile": "studio",
+      "architecture": "Llama-3B Speech LM + SNAC 24 kHz Audio Codec",
+      "languages": [
+        "en"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "utmos_est": 4.52,
+      "wer_pct_est": 1.9,
+      "notes": "Conversational pacing specialist with inline emotion tags (<laugh>, <chuckle>, <sigh>, <gasp>, <yawn>); disk_mb reflects Q4_K_M GGUF (~6.2 GB FP16)."
+    },
+    {
+      "id": "indextts-2",
+      "name": "IndexTeam IndexTTS-2",
+      "tier": "studio",
+      "params_m": 800.0,
+      "disk_mb": 3200,
+      "ram_mb": 5500,
+      "cpu_rtf_est": 3.2,
+      "apple_silicon_rtf_est": 0.42,
+      "license": "Bilibili Model License (Open Weights)",
+      "sample_rate_hz": 22050,
+      "runtimes": [
+        "pytorch-cuda",
+        "pytorch-mps"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "default_voices": [
+        "zero_shot_clone",
+        "emotion_ref_clone"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/IndexTeam/IndexTTS-2",
+        "github": "https://github.com/index-tts/index-tts"
+      },
+      "recommended_profile": "studio",
+      "architecture": "Autoregressive GPT + Emotion/Duration Disentanglement + BigVGAN",
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "utmos_est": 4.54,
+      "wer_pct_est": 1.7,
+      "notes": "Disentangles speaker timbre from emotional reference audio and supports exact duration control for video dubbing and narration."
+    },
+    {
+      "id": "dia-1.6b",
+      "name": "Nari Labs Dia-1.6B (Multi-Speaker Dialogue)",
+      "tier": "studio",
+      "params_m": 1600.0,
+      "disk_mb": 3400,
+      "ram_mb": 5200,
+      "cpu_rtf_est": 4.2,
+      "apple_silicon_rtf_est": 0.55,
+      "license": "Apache-2.0",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "mlx",
+        "pytorch-cuda",
+        "pytorch-mps"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "default_voices": [
+        "S1_dialogue",
+        "S2_dialogue",
+        "zero_shot_clone"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/nari-labs/Dia-1.6B-0626",
+        "github": "https://github.com/nari-labs/dia"
+      },
+      "recommended_profile": "studio",
+      "architecture": "Encoder-Decoder Audio Transformer + DAC Codec",
+      "languages": [
+        "en"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "utmos_est": 4.46,
+      "wer_pct_est": 2.4,
+      "notes": "Generates realistic multi-speaker podcast/dialogue scripts in a single pass using [S1]/[S2] tags plus non-verbal cues like (laughs) and (coughs)."
+    },
+    {
+      "id": "sesame-csm-1b",
+      "name": "Sesame CSM-1B (Conversational Speech Model)",
+      "tier": "studio",
+      "params_m": 1000.0,
+      "disk_mb": 2400,
+      "ram_mb": 4000,
+      "cpu_rtf_est": 2.9,
+      "apple_silicon_rtf_est": 0.38,
+      "license": "Apache-2.0",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "mlx",
+        "pytorch-cuda",
+        "pytorch-mps"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "default_voices": [
+        "speaker_0",
+        "speaker_1"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/sesame/csm-1b",
+        "github": "https://github.com/SesameAILabs/csm"
+      },
+      "recommended_profile": "studio",
+      "architecture": "Llama-3.2 1B Backbone + 100M RVQ Decoder + Mimi Codec",
+      "languages": [
+        "en"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "utmos_est": 4.45,
+      "wer_pct_est": 2.3,
+      "notes": "Context-aware conversational turn-taking model trained directly on interleaved text and Mimi RVQ audio tokens."
+    },
+    {
+      "id": "f5-tts-v1",
+      "name": "SWivid F5-TTS v1 (Flow Matching)",
+      "tier": "studio",
+      "params_m": 335.0,
+      "disk_mb": 1350,
+      "ram_mb": 3200,
+      "cpu_rtf_est": 2.6,
+      "apple_silicon_rtf_est": 0.28,
+      "license": "CC-BY-NC-4.0 (weights) / MIT (code)",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "mlx",
+        "pytorch-cuda",
+        "onnx-cpu"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "default_voices": [
+        "zero_shot_clone"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/SWivid/F5-TTS",
+        "github": "https://github.com/SWivid/F5-TTS"
+      },
+      "recommended_profile": "studio",
+      "architecture": "Diffusion Transformer (DiT) Flow Matching + Vocos",
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "utmos_est": 4.42,
+      "wer_pct_est": 1.8,
+      "notes": "Fast non-autoregressive zero-shot voice cloning on GPU/Apple Silicon; note CC-BY-NC-4.0 non-commercial weight restriction (use ZipVoice or Qwen3-TTS for Apache-2.0)."
+    }
+  ]
+}
