@@ -238,13 +238,38 @@ def cmd_select(args: argparse.Namespace) -> int:
     cfg = load_config()
 
     if args.model:
+        prev_model = cfg.get("activeModelId")
         valid_ids = {m["id"] for m in catalog.get("models", [])}
         if valid_ids and args.model not in valid_ids:
             print(f"Warning: model '{args.model}' not found in catalog ({sorted(valid_ids)})", file=sys.stderr)
         cfg["activeModelId"] = args.model
         for m in catalog.get("models", []):
-            if m.get("id") == args.model and m.get("sample_rate_hz"):
-                cfg["sampleRateHz"] = int(m["sample_rate_hz"])
+            if m.get("id") == args.model:
+                if m.get("sample_rate_hz"):
+                    cfg["sampleRateHz"] = int(m["sample_rate_hz"])
+                # When switching to a different model, reset stale primary/secondary voices
+                # that do not belong to the new model (matching HubStateStore).
+                default_voices = [str(v) for v in m.get("default_voices", []) if str(v).strip()]
+                if args.model != prev_model and default_voices:
+                    primary_reset = False
+                    if not args.voice and cfg.get("primaryVoice") not in default_voices:
+                        cfg["primaryVoice"] = default_voices[0]
+                        primary_reset = True
+                    if args.secondary_voice is None:
+                        cur_sec = str(cfg.get("secondaryVoice") or "").strip()
+                        if primary_reset and len(default_voices) > 1 and "kokoro" in args.model.lower():
+                            cfg["secondaryVoice"] = default_voices[1]
+                            if args.blend is None:
+                                cfg["blendRatio"] = (
+                                    0.72
+                                    if (default_voices[0] == "af_heart" and default_voices[1] == "af_bella")
+                                    else 1.0
+                                )
+                        elif cur_sec and cur_sec not in default_voices:
+                            cfg["secondaryVoice"] = ""
+                            if args.blend is None:
+                                cfg["blendRatio"] = 1.0
+                break
     if args.profile:
         cfg["latencyProfile"] = args.profile
     if args.voice:

@@ -319,3 +319,74 @@ def test_streaming_pcm_uses_model_sample_rate_header(client: TestClient) -> None
         assert res.status_code == 200
         assert res.headers["content-type"] == f"audio/L16; rate={expected_sr}; channels=1"
         assert res.headers["X-Sample-Rate"] == str(expected_sr)
+
+
+def test_windows_bridge_model_switch_resets_stale_voices(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import importlib.util
+    import json
+    from unittest.mock import patch
+
+    bridge_path = (
+        Path(__file__).resolve().parents[2]
+        / "platforms"
+        / "windows"
+        / "sapi5_bridge"
+        / "windows_bridge.py"
+    )
+    spec = importlib.util.spec_from_file_location("windows_bridge_switch", bridge_path)
+    assert spec is not None and spec.loader is not None
+    bridge_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bridge_mod)
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+
+    captured: list[dict] = []
+
+    class _DummyResp:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def _fake_urlopen(req, timeout=2.0):
+        captured.append(json.loads(req.data.decode("utf-8")))
+        return _DummyResp()
+
+    with patch.object(bridge_mod.urllib.request, "urlopen", side_effect=_fake_urlopen):
+        assert bridge_mod.main(["select", "--model", "kokoro-82m-onnx-int8", "--profile", "balanced"]) == 0
+        assert bridge_mod.main(["select", "--model", "piper-vits-en-medium", "--profile", "ultra-low"]) == 0
+
+    cfg = bridge_mod.load_config()
+    assert cfg["activeModelId"] == "piper-vits-en-medium"
+    assert cfg["sampleRateHz"] == 22050
+    assert cfg["primaryVoice"] == "en_US-lessac-medium"
+    assert cfg["secondaryVoice"] == ""
+    assert cfg["blendRatio"] == pytest.approx(1.0)
+
+    # Verify the payload pushed to Hub /api/select cleanly switches Piper without stale Kokoro voices
+    res = client.post("/api/select", json=captured[-1])
+    assert res.status_code == 200
+    sel = res.json()["selection"]
+    assert sel["model_id"] == "piper-vits-en-medium"
+    assert sel["primary_voice"] == "en_US-lessac-medium"
+    assert sel["secondary_voice"] is None
+    assert sel["voice_spec"] == "en_US-lessac-medium"
+
+    # Switching back to Kokoro restores default Heart Natural blend; switching to Piper with explicit --voice still clears stale secondary
+    with patch.object(bridge_mod.urllib.request, "urlopen", side_effect=_fake_urlopen):
+        assert bridge_mod.main(["select", "--model", "kokoro-82m-onnx-int8", "--profile", "balanced"]) == 0
+        cfg_kokoro = bridge_mod.load_config()
+        assert cfg_kokoro["primaryVoice"] == "af_heart"
+        assert cfg_kokoro["secondaryVoice"] == "af_bella"
+        assert cfg_kokoro["blendRatio"] == pytest.approx(0.72)
+
+        assert bridge_mod.main(["select", "--model", "piper-vits-en-medium", "--voice", "en_US-amy-medium"]) == 0
+        cfg_amy = bridge_mod.load_config()
+        assert cfg_amy["primaryVoice"] == "en_US-amy-medium"
+        assert cfg_amy["secondaryVoice"] == ""
+        assert cfg_amy["blendRatio"] == pytest.approx(1.0)

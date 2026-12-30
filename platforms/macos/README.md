@@ -17,7 +17,7 @@ Native Apple Silicon (`macOS 15+`) system speech synthesizer registered via `AVS
   - **Ultra-Low** (`ultra-low`): 48-char first clause / 160-char max chunk / 8 ms fade (≤120 ms target TTFA)
   - **Balanced** (`balanced`, default): 90-char first clause / 240-char max chunk / 12 ms fade (≤220 ms target TTFA)
   - **Studio** (`studio`): 180-char first clause / 420-char max chunk / 18 ms fade (full-sentence narration)
-- **Model & Companion Hub Switcher**: Switch between the embedded **Kokoro-82M MLX** system AudioUnit and lightweight CPU/Studio models (`paradee-8m-int8`, `kittentts-nano-int8`, `piper-vits-en-medium`, `kokoro-82m-onnx-int8`, `supertonic-3-onnx`, `pocket-tts-100m`, `chatterbox-turbo-350m`, `qwen3-tts-12hz-0.6b`) served by the local `hub/` server (`http://127.0.0.1:8765`).
+- **Model & Companion Hub Switcher**: Switch between the embedded **Kokoro-82M MLX** system AudioUnit and lightweight CPU/Studio models (`gradium-phonon-31m-en`, `paradee-8m-int8`, `kittentts-nano-int8`, `piper-vits-en-medium`, `kokoro-82m-onnx-int8`, `supertonic-3-onnx`, `pocket-tts-100m`, `qwen3-tts-12hz-0.6b`, `qwen3-tts-12hz-1.7b`, `ming-3.0-tts-tiny`) served by the local `hub/` server (`http://127.0.0.1:8765`).
 
 ## One-Click Install
 

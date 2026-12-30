@@ -106,7 +106,7 @@ uv run neural-voice-hub --host 0.0.0.0 --port 8765
 ```
 
 - **Windows Firewall**: Allow inbound TCP port `8765` on your **Private** network profile only (never expose an unauthenticated Hub to Public Wi-Fi or the open internet).
-- **Thin-client endpoint**: Point mobile clients at `http://<laptop-lan-ip>:8765/v1/audio/speech` (OpenAI-compatible WAV/PCM streaming) and check fleet recommendations at `/api/advisor/topology`.
+- **Thin-client endpoint**: Point mobile clients at `http://<laptop-lan-ip>:8765/v1/audio/speech` (OpenAI-compatible WAV/PCM streaming), inspect fleet budgets via `GET /api/fleet`, and request Pattern A/B/C blueprints via `POST /api/advisor/topology`.
 
 ## Setting as Default Windows System Voice
 

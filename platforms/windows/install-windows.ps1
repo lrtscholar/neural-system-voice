@@ -55,6 +55,19 @@ $HubDir = Join-Path $RepoRoot "hub"
 
 if (-not $PSBoundParameters.ContainsKey("HubUrl") -and $Port -ne 8765) {
     $HubUrl = "http://127.0.0.1:$Port"
+} elseif ($PSBoundParameters.ContainsKey("HubUrl")) {
+    try {
+        $parsedHubUri = [uri]$HubUrl
+        if ($parsedHubUri.Port -gt 0) {
+            if (-not $PSBoundParameters.ContainsKey("Port")) {
+                $Port = $parsedHubUri.Port
+            } elseif ($parsedHubUri.Port -ne $Port) {
+                Write-Warning "HubUrl port ($($parsedHubUri.Port)) differs from -Port ($Port); SAPI 5 config will target $HubUrl while local Hub binds to port $Port."
+            }
+        }
+    } catch {
+        Write-Warning "Could not parse -HubUrl '$HubUrl' as a URI; using -Port $Port."
+    }
 }
 $HubBindHost = if ($LanHub) { "0.0.0.0" } else { "127.0.0.1" }
 
@@ -78,7 +91,7 @@ if ($nvidiaSmi) {
     try {
         $gpuInfo = & $nvidiaSmi.Source --query-gpu=name,memory.total --format=csv,noheader 2>$null
         foreach ($line in @($gpuInfo)) {
-            if ($line -match "RTX 5090" -and ($line -match "Laptop" -or $line -match "Mobile" -or $line -match "24\d{3}")) {
+            if ($line -match "RTX 5090" -and ($line -match "Laptop" -or $line -match "Mobile" -or $line -match "2[34]\d{3}")) {
                 $detectedRtx5090Mobile = $true
             }
         }
@@ -94,6 +107,9 @@ if ($BlackwellMobile -or $detectedRtx5090Mobile) {
     Write-Host "  - Safe VRAM ceiling: <= 20-21 GB (do not use 32 GB desktop RTX 5090 configs)"
     Write-Host "  - Attention backend: use FA2-Triton / FlashInfer (upstream FlashAttention-4 fails on sm_120)"
     Write-Host "  - Quantize heavy models: MOSS-TTS -> Q8_0, VibeVoice-ASR -> 4-bit, MiMo-V2.5-ASR -> FP8"
+    if ($SkipLaunch) {
+        Write-Host "  - Note: TORCH_CUDA_ARCH_LIST=12.0 is set for this process only; set `$env:TORCH_CUDA_ARCH_LIST='12.0' before launching the Hub manually."
+    }
 }
 
 if (-not $SkipBuild -and -not $dotnetCmd) {
@@ -132,6 +148,9 @@ if (-not $SkipBuild) {
     Write-Step "Registering COM SAPI 5 engine ($comHostDll)"
     if ($isAdmin) {
         & regsvr32.exe /s $comHostDll
+        if ($LASTEXITCODE -ne 0) {
+            throw "regsvr32.exe failed with exit code $LASTEXITCODE"
+        }
     } else {
         Write-Warning "Not running as Administrator: registering per-user HKCU CLSID entry."
         $clsidKey = "HKCU:\Software\Classes\CLSID\{8E4B2F91-6C3D-4A1E-9B7F-3D5C1A8E2F04}\InprocServer32"
@@ -144,6 +163,9 @@ if (-not $SkipBuild) {
 # 3. Write shared config & register SAPI 5 + OneCore voice tokens
 Write-Step "Writing active model & latency profile config"
 & $pythonCmd.Source $BridgePy select --model $Model --profile $Profile --hub-url $HubUrl
+if ($LASTEXITCODE -ne 0) {
+    throw "windows_bridge.py select failed with exit code $LASTEXITCODE"
+}
 
 Write-Step "Registering SAPI 5 and Speech_OneCore voice tokens (scope: $scope)"
 $regArgs = @($BridgePy, "register", "--scope", $scope)
@@ -152,6 +174,9 @@ if (-not $MachineWide) {
     Write-Host "Registering per-user HKCU SAPI 5 & OneCore voice tokens and setting DefaultTokenId..."
 }
 & $pythonCmd.Source @regArgs
+if ($LASTEXITCODE -ne 0) {
+    throw "windows_bridge.py register failed with exit code $LASTEXITCODE"
+}
 
 # 4. Launch local Click-to-Switch Hub (or Pattern A LAN Hub)
 if (-not $SkipLaunch -and (Test-Path $HubDir)) {
@@ -160,7 +185,7 @@ if (-not $SkipLaunch -and (Test-Path $HubDir)) {
         Write-Warning "Pattern A LAN Hub mode: binding to 0.0.0.0:$Port. Ensure Windows Firewall only allows Private LAN networks."
     }
     if ($uvCmd) {
-        Start-Process -FilePath $uvCmd.Source -ArgumentList @("run", "--project", $HubDir, "neural-voice-hub", "--host", $HubBindHost, "--port", "$Port") -WindowStyle Minimized
+        Start-Process -FilePath $uvCmd.Source -ArgumentList @("run", "neural-voice-hub", "--host", $HubBindHost, "--port", "$Port") -WorkingDirectory $HubDir -WindowStyle Minimized
     } else {
         Start-Process -FilePath $pythonCmd.Source -ArgumentList @("-m", "neural_voice_hub", "--host", $HubBindHost, "--port", "$Port") -WorkingDirectory $HubDir -WindowStyle Minimized
     }

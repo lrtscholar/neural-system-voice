@@ -36,7 +36,11 @@ Then click **Download Weights / Set Default** in the UI (or `POST /api/install-d
 |---|---|---|
 | `/` | `GET` | Responsive Click-to-Switch Web UI |
 | `/api/health` | `GET` | Host CPU/OS telemetry & active engine status |
-| `/api/models` | `GET` | Catalog models enriched with local ONNX readiness |
+| `/api/models` | `GET` | Catalog TTS models enriched with local ONNX readiness |
+| `/api/stt-models` | `GET` | Curated Schema 2.0 STT / ASR models |
+| `/api/fleet` | `GET` | 5-device hardware fleet memory ceilings & runtime guardrails |
+| `/api/advisor/evaluate` | `POST` | 5-Gate TTS/STT model evaluator for a target device & memory tier |
+| `/api/advisor/topology` | `POST` | Pattern A / B / C multi-device fleet topology planner |
 | `/api/profiles` | `GET` | Latency profiles (`ultra-low`, `balanced`, `studio`) |
 | `/api/state` | `GET` | Current active model, profile, voice blend, and chunk budget |
 | `/api/select` | `POST` | Switch model, latency profile, voice blend, speed, or DSP overrides |
