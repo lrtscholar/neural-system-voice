@@ -20,7 +20,7 @@ from .audio_dsp import (
 from .backends import BackendRegistry
 from .catalog import LatencyProfile, ModelSpec
 from .chunker import ChunkBudget, chunk_text
-from .ssml import normalize_input
+from .ssml import AccuracyOptions, normalize_input
 
 
 @dataclass(frozen=True)
@@ -80,11 +80,12 @@ class NeuralVoiceEngine:
         voice_spec: str,
         speed: float = 1.0,
         budget: ChunkBudget | None = None,
+        accuracy: AccuracyOptions | None = None,
         force_preview: bool = False,
     ) -> SynthesisResult:
         """Synthesize full utterance while recording exact chunk-1 TTFA and total RTF."""
         t0 = time.perf_counter()
-        normalized = normalize_input(text)
+        normalized = normalize_input(text, accuracy=accuracy)
         eff_speed = max(0.65, min(1.40, float(speed) * normalized.speed_multiplier))
         eff_budget = budget or profile.to_chunk_budget()
 
@@ -177,11 +178,12 @@ class NeuralVoiceEngine:
         voice_spec: str,
         speed: float = 1.0,
         budget: ChunkBudget | None = None,
+        accuracy: AccuracyOptions | None = None,
         response_format: str = "wav",
         force_preview: bool = False,
     ) -> Iterator[bytes]:
         """Yield low-TTFA streaming WAV or raw PCM16 chunks as each clause finishes."""
-        normalized = normalize_input(text)
+        normalized = normalize_input(text, accuracy=accuracy)
         eff_speed = max(0.65, min(1.40, float(speed) * normalized.speed_multiplier))
         eff_budget = budget or profile.to_chunk_budget()
         chunks = chunk_text(normalized.text, eff_budget)

@@ -21,10 +21,15 @@
       "name": "Mac with Apple M5 Max",
       "platform": "macos",
       "silicon": "Apple M5 Max (18-core CPU, 32/40-core GPU w/ Neural Accelerators, 16-core ANE)",
-      "memory_tiers_gb": [36, 48, 64, 128],
+      "memory_tiers_gb": [
+        36,
+        48,
+        64,
+        128
+      ],
       "default_memory_gb": 64,
       "bandwidth_gb_s": 614,
-      "usable_memory_ratio": 0.70,
+      "usable_memory_ratio": 0.7,
       "safe_ram_mb": 45875,
       "hard_ram_mb": 58368,
       "prefer_ram_mb": 32768,
@@ -57,7 +62,9 @@
       "name": "Laptop with NVIDIA RTX 5090 Mobile (24 GB)",
       "platform": "windows",
       "silicon": "Blackwell GB203 (sm_120, 10,496 CUDA cores, 82 SMs, 5th-gen Tensor Cores, 95-175 W TGP)",
-      "memory_tiers_gb": [24],
+      "memory_tiers_gb": [
+        24
+      ],
       "default_memory_gb": 24,
       "bandwidth_gb_s": 896,
       "usable_memory_ratio": 0.85,
@@ -92,7 +99,10 @@
       "name": "iPad Pro (Apple M5)",
       "platform": "ipados",
       "silicon": "Apple M5 (9/10-core CPU, 10-core GPU w/ Neural Accelerators, 16-core ANE)",
-      "memory_tiers_gb": [12, 16],
+      "memory_tiers_gb": [
+        12,
+        16
+      ],
       "default_memory_gb": 12,
       "bandwidth_gb_s": 153.6,
       "usable_memory_ratio": 0.72,
@@ -114,7 +124,7 @@
       ],
       "caveats": [
         "Requires com.apple.developer.kernel.increased-memory-limit entitlement (~8-9 GB usable on 12 GB; ~11-12 GB on 16 GB) plus MLX.Memory.cacheLimit tuning and os_proc_available_memory() checks.",
-        "Foreground Metal/MLX allocations still hit iPadOS Jetsam; background or lock-screen audio can invalidate Metal contexts — keep CPU (sherpa-onnx/xn-ptts) or CoreML/ANE fallback.",
+        "Foreground Metal/MLX allocations still hit iPadOS Jetsam; background or lock-screen audio can invalidate Metal contexts \u2014 keep CPU (sherpa-onnx/xn-ptts) or CoreML/ANE fallback.",
         "Use canonical Neywa-Labs/mlx-audio-swift (MLXAudioTTS / MLXAudioSTT) rather than legacy Blaizzy/mlx-audio-swift URLs."
       ]
     },
@@ -123,10 +133,13 @@
       "name": "Samsung Galaxy S25 Ultra",
       "platform": "android",
       "silicon": "Snapdragon 8 Elite for Galaxy (SM8750, Oryon V2, Adreno 830, Hexagon NPU HTP)",
-      "memory_tiers_gb": [12, 16],
+      "memory_tiers_gb": [
+        12,
+        16
+      ],
       "default_memory_gb": 12,
       "bandwidth_gb_s": 76.8,
-      "usable_memory_ratio": 0.50,
+      "usable_memory_ratio": 0.5,
       "safe_ram_mb": 6144,
       "hard_ram_mb": 8192,
       "prefer_ram_mb": 3500,
@@ -152,7 +165,9 @@
       "name": "iPhone 12 (Regular, 4 GB RAM)",
       "platform": "ios",
       "silicon": "Apple A14 Bionic (6-core CPU, 4-core GPU, 16-core ANE)",
-      "memory_tiers_gb": [4],
+      "memory_tiers_gb": [
+        4
+      ],
       "default_memory_gb": 4,
       "bandwidth_gb_s": 34.1,
       "usable_memory_ratio": 0.38,
@@ -172,7 +187,7 @@
       "caveats": [
         "Strict iOS Jetsam (SIGKILL -9) kill ceiling at ~1.8-2.2 GB (~1.5-1.8 GB safe working budget; prefer <=500 MB peak). increased-memory-limit yields minimal extra room on 4 GB devices.",
         "No Audio-LLMs > ~100M parameters and no Whisper medium / large-v3-turbo (guaranteed Jetsam kill).",
-        "Lock-screen/background TTS invalidates Metal GPU contexts — stick to CPU (sherpa-onnx/xn-ptts) or CoreML/ANE with aggressive @autoreleasepool chunking."
+        "Lock-screen/background TTS invalidates Metal GPU contexts \u2014 stick to CPU (sherpa-onnx/xn-ptts) or CoreML/ANE with aggressive @autoreleasepool chunking."
       ]
     }
   },
@@ -423,7 +438,7 @@
       "supports_voice_cloning": false,
       "supports_voice_blending": false,
       "supports_multi_speaker": false,
-      "utmos_est": 4.30,
+      "utmos_est": 4.3,
       "wer_pct_est": 2.2,
       "notes": "Up to ~20x real-time (RTF ~0.05) with <250 ms CPU TTFA and crisp 32 kHz audio. v1.1 cut hallucinations ~95%. Fits iPhone 12 safely (~160-400 MB RAM)."
     },
@@ -817,7 +832,7 @@
       "supports_voice_cloning": true,
       "supports_voice_blending": false,
       "supports_multi_speaker": false,
-      "utmos_est": 4.30,
+      "utmos_est": 4.3,
       "wer_pct_est": 2.3,
       "notes": "Hybrid AR+Flow (~150-230 MB INT8, distilled variants down to 1.9M). ~6x RT on 2-core M4 CPU, ~200 ms TTFA, 80 ms streaming chunks, zero-shot cloning, and iPhone 12 Jetsam-safe."
     },
@@ -839,7 +854,7 @@
       "code_license": "Apache-2.0",
       "weight_license": "Apache-2.0 (Air/2E gated; Nano uses NeuTTS Open License; 2M is proprietary)",
       "commercial_safe": true,
-      "license_caveats": "Air & 2E list Apache-2.0 (gated, Perth watermark). Nano/later use NeuTTS Open License v1.0/v1.1; NeuTTS-2M is proprietary — verify each repo's LICENSE.",
+      "license_caveats": "Air & 2E list Apache-2.0 (gated, Perth watermark). Nano/later use NeuTTS Open License v1.0/v1.1; NeuTTS-2M is proprietary \u2014 verify each repo's LICENSE.",
       "sample_rate_hz": 24000,
       "runtimes": [
         "llama-cpp-cpu",
@@ -888,7 +903,7 @@
       "cpu_rtf_est": 0.95,
       "apple_silicon_rtf_est": 0.19,
       "ttfa_ms_est": 240,
-      "license": "Apache-2.0 (code) / CC-BY-4.0 (LibriTTS weights) — AVOID Emilia CC-BY-NC-4.0",
+      "license": "Apache-2.0 (code) / CC-BY-4.0 (LibriTTS weights) \u2014 AVOID Emilia CC-BY-NC-4.0",
       "code_license": "Apache-2.0",
       "weight_license": "CC-BY-4.0 (LibriTTS) / CC-BY-NC-4.0 (Emilia)",
       "commercial_safe": true,
@@ -927,7 +942,7 @@
     },
     {
       "id": "chatterbox-turbo-350m",
-      "name": "Resemble AI Chatterbox-Turbo (350M — RETIRED)",
+      "name": "Resemble AI Chatterbox-Turbo (350M \u2014 RETIRED)",
       "tier": "studio",
       "architecture_category": "speech-llm",
       "status": "retired",
@@ -973,7 +988,7 @@
       "supports_multi_speaker": false,
       "utmos_est": 4.48,
       "wer_pct_est": 2.0,
-      "notes": "Retained in catalog for legacy config compatibility only. Retired/unmaintained as of mid/Aug 2026 — prefer qwen3-tts-12hz-0.6b, ming-3.0-tts-tiny, or pocket-tts-100m."
+      "notes": "Retained in catalog for legacy config compatibility only. Retired/unmaintained as of mid/Aug 2026 \u2014 prefer qwen3-tts-12hz-0.6b, ming-3.0-tts-tiny, or pocket-tts-100m."
     },
     {
       "id": "qwen3-tts-12hz-0.6b",
@@ -1270,7 +1285,7 @@
       "supports_multi_speaker": true,
       "utmos_est": 4.56,
       "wer_pct_est": 1.6,
-      "notes": "1-5 speaker dialogue up to 960s with [S1]/[S2] and [pause]. CRITICAL RTX 5090 Mobile 24 GB note: BF16 (~22-24 GB peak) is too tight — use Q8_0 (~12-14 GB)."
+      "notes": "1-5 speaker dialogue up to 960s with [S1]/[S2] and [pause]. CRITICAL RTX 5090 Mobile 24 GB note: BF16 (~22-24 GB peak) is too tight \u2014 use Q8_0 (~12-14 GB)."
     },
     {
       "id": "vibevoice-1.5b",
@@ -1378,7 +1393,7 @@
       "supports_voice_cloning": true,
       "supports_voice_blending": false,
       "supports_multi_speaker": true,
-      "utmos_est": 4.70,
+      "utmos_est": 4.7,
       "wer_pct_est": 1.2,
       "notes": "AA Elo ~1,272-1,281, up to 16 speakers, [direction], <whisper>, infilling. Smooth on M5 Max 64/128 GB; 4-bit (~20.8 GB) leaves only ~3 GB headroom on RTX 5090 Mobile 24 GB (CPU expert offload safer)."
     },
@@ -1639,7 +1654,7 @@
     },
     {
       "id": "f5-tts-v1",
-      "name": "SWivid F5-TTS v1 (Flow Matching — Non-Commercial Weights)",
+      "name": "SWivid F5-TTS v1 (Flow Matching \u2014 Non-Commercial Weights)",
       "tier": "studio",
       "architecture_category": "non-llm",
       "status": "active",
@@ -1862,6 +1877,90 @@
         "github": "https://github.com/ggml-org/whisper.cpp"
       },
       "notes": "Safest 99-language offline fallback for iPhone 12 (~388 MB RAM with CoreML ANE encoder; needs upstream VAD). Avoid medium/large-v3-turbo on iPhone 12."
+    },
+    {
+      "id": "whisper-small",
+      "name": "Whisper Small (244M, 99 langs, MIT)",
+      "tier": "balanced",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "batch",
+      "params_m": 244.0,
+      "disk_mb": 488,
+      "ram_mb": 852,
+      "peak_ram_mb": 1020,
+      "wer_pct_est": 8.4,
+      "latency_ms_est": 1100,
+      "license": "MIT",
+      "code_license": "MIT",
+      "weight_license": "MIT",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "runtimes": [
+        "faster-whisper",
+        "whisper-cpp-coreml",
+        "mlx-whisper",
+        "onnx-cpu"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados"
+      ],
+      "languages": [
+        "99 languages"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": true,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/Systran/faster-whisper-small",
+        "github": "https://github.com/SYSTRAN/faster-whisper"
+      },
+      "notes": "Strong accuracy/RAM sweet spot for 99 languages & technical dictation on laptop CPUs, S25 Ultra, and iPad Pro M5."
+    },
+    {
+      "id": "whisper-large-v3-turbo",
+      "name": "Whisper Large-v3-Turbo (809M, 99 langs, MIT)",
+      "tier": "studio",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "batch",
+      "params_m": 809.0,
+      "disk_mb": 1620,
+      "ram_mb": 1650,
+      "peak_ram_mb": 2250,
+      "wer_pct_est": 7.83,
+      "latency_ms_est": 950,
+      "license": "MIT",
+      "code_license": "MIT",
+      "weight_license": "MIT",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "runtimes": [
+        "faster-whisper",
+        "whisper-cpp-coreml",
+        "mlx-whisper",
+        "onnx-cpu"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados"
+      ],
+      "languages": [
+        "99 languages"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": true,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+        "github": "https://github.com/SYSTRAN/faster-whisper"
+      },
+      "notes": "Accurate 99-language open-source Whisper (~7.83% OASR avg) with Silero VAD, beam search, word timestamps, and initial-prompt jargon biasing. Runs cleanly on M5 Max, RTX 5090 Mobile, iPad Pro M5, and S25 Ultra; avoid on 4 GB iPhone 12."
     },
     {
       "id": "sensevoice-small-int8",
@@ -2263,7 +2362,7 @@
       "download_sources": {
         "huggingface": "https://huggingface.co/microsoft/VibeVoice-ASR"
       },
-      "notes": "60-min continuous single pass (64k ctx) with joint Who/When/What speaker diarization + hotwords under MIT. CRITICAL RTX 5090 Mobile 24 GB note: BF16 (~17.3-19 GB wt) OOMs at 60-min ctx — use 4-bit (~4.7-6.4 GB wt)!"
+      "notes": "60-min continuous single pass (64k ctx) with joint Who/When/What speaker diarization + hotwords under MIT. CRITICAL RTX 5090 Mobile 24 GB note: BF16 (~17.3-19 GB wt) OOMs at 60-min ctx \u2014 use 4-bit (~4.7-6.4 GB wt)!"
     },
     {
       "id": "voxtral-small-24b",

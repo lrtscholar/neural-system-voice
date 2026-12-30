@@ -669,6 +669,88 @@
       <div class="model-grid" id="modelGrid"></div>
     </section>
 
+    <!-- Per-Model Settings & Presets + Pronunciation Accuracy Lexicon -->
+    <div class="grid-main" style="margin-bottom: 18px;">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Per-Model Settings &amp; Presets</h2>
+            <div class="panel-sub" id="modelSettingsMeta">Each model remembers its own custom settings &amp; presets</div>
+          </div>
+          <button id="resetModelSettingsBtn" class="btn" type="button">Reset Defaults</button>
+        </div>
+        <div class="preset-row" id="ttsPresetChips"></div>
+        <div id="ttsDynamicSettings" class="control-row"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Pronunciation Lexicon &amp; Accuracy Preview</h2>
+            <div class="panel-sub">Custom whole-word overrides applied before TTS synthesis</div>
+          </div>
+          <button id="previewNormBtn" class="btn" type="button">Preview Normalized</button>
+        </div>
+        <div class="control-row">
+          <label class="field">
+            Term (exact word)
+            <input id="lexTerm" type="text" placeholder="e.g. CUDA" />
+          </label>
+          <label class="field">
+            Spoken Form
+            <input id="lexSpoken" type="text" placeholder="e.g. Coo-da" />
+          </label>
+        </div>
+        <div class="play-bar" style="margin-bottom: 10px;">
+          <button id="addLexBtn" class="btn primary" type="button">Add / Update Term</button>
+        </div>
+        <div id="lexList" class="preset-row"></div>
+        <div id="normPreviewBox" class="guide-box" style="display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem;">Click "Preview Normalized" to compare raw text vs. accuracy-expanded speech text.</div>
+      </section>
+    </div>
+
+    <!-- Open-Source Whisper / STT Studio & Round-Trip TTS Accuracy Verifier -->
+    <section class="panel bench-section">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">Open-Source Whisper / STT Studio &amp; Accuracy Verifier</h2>
+          <div class="panel-sub" id="sttMeta">Accurate local transcription via faster-whisper + closed-loop TTS → Whisper WER/CER check</div>
+        </div>
+        <div class="play-bar">
+          <button id="verifyAccuracyBtn" class="btn primary" type="button">Verify TTS Accuracy (Whisper Round-Trip)</button>
+        </div>
+      </div>
+
+      <div class="control-row">
+        <label class="field">
+          STT / Whisper Model
+          <select id="sttModelSelect"></select>
+        </label>
+        <label class="field">
+          Output Format (for file transcription)
+          <select id="sttFormatSelect">
+            <option value="verbose_json">Verbose JSON (with timestamps)</option>
+            <option value="json">JSON</option>
+            <option value="text">Plain Text</option>
+            <option value="srt">SRT Subtitles</option>
+            <option value="vtt">WebVTT Subtitles</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="preset-row" id="sttPresetChips"></div>
+      <div id="sttDynamicSettings" class="control-row"></div>
+
+      <div class="play-bar" style="margin-top: 8px; margin-bottom: 10px;">
+        <input id="sttFileInput" type="file" accept="audio/*" style="max-width: 280px;" />
+        <button id="transcribeFileBtn" class="btn" type="button">Transcribe Audio File</button>
+      </div>
+
+      <div id="sttOutputBox" class="guide-box" style="display: none; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem;"></div>
+      <div id="accuracyResultBox" class="kpi-grid" style="display: none;"></div>
+      <div id="accuracyDiffBox" class="panel-sub" style="margin-top: 10px;"></div>
+    </section>
+
     <!-- 5-Device Fleet & 5-Gate TTS/STT Hardware Advisor -->
     <section class="panel bench-section">
       <div class="panel-header">
@@ -750,9 +832,13 @@
   <script>
     const state = {
       models: [],
+      sttModels: [],
       profiles: [],
       fleet: [],
       current: null,
+      ttsSchema: null,
+      sttState: null,
+      pronunciation: {},
       tierFilter: "all",
       commercialOnly: false,
       benchmarks: [],
@@ -953,6 +1039,256 @@
       $("kpiPeak").textContent = `${metrics.peak_amplitude.toFixed(2)} · ${metrics.chunk_count}ch`;
     }
 
+    function renderDynamicFields(container, schema, onSave) {
+      container.innerHTML = "";
+      if (!schema || !Array.isArray(schema.fields)) return;
+      const values = schema.values || {};
+      schema.fields.forEach((f) => {
+        const label = document.createElement("label");
+        label.className = "field";
+        const val = values[f.key] !== undefined ? values[f.key] : f.default;
+
+        if (f.field_type === "toggle") {
+          label.style.flexDirection = "row";
+          label.style.alignItems = "center";
+          label.style.gap = "8px";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = Boolean(val);
+          cb.onchange = () => onSave({ [f.key]: cb.checked });
+          const span = document.createElement("span");
+          span.textContent = f.label;
+          span.title = f.description || "";
+          label.appendChild(cb);
+          label.appendChild(span);
+        } else if (f.field_type === "select") {
+          const title = document.createElement("span");
+          title.textContent = f.label;
+          const sel = document.createElement("select");
+          (f.options || []).forEach((opt) => {
+            const o = document.createElement("option");
+            o.value = opt.value;
+            o.textContent = opt.label;
+            sel.appendChild(o);
+          });
+          sel.value = String(val);
+          sel.onchange = () => onSave({ [f.key]: sel.value });
+          label.appendChild(title);
+          label.appendChild(sel);
+        } else if (f.field_type === "slider") {
+          const head = document.createElement("div");
+          head.className = "slider-label";
+          const t = document.createElement("span");
+          t.textContent = f.label;
+          const v = document.createElement("strong");
+          v.textContent = String(val);
+          head.appendChild(t);
+          head.appendChild(v);
+          const rng = document.createElement("input");
+          rng.type = "range";
+          rng.min = f.min_val ?? 0;
+          rng.max = f.max_val ?? 1;
+          rng.step = f.step ?? 0.01;
+          rng.value = val;
+          rng.oninput = () => { v.textContent = String(rng.value); };
+          rng.onchange = () => onSave({ [f.key]: parseFloat(rng.value) });
+          label.appendChild(head);
+          label.appendChild(rng);
+        } else if (f.field_type === "int") {
+          const title = document.createElement("span");
+          title.textContent = f.label;
+          const inp = document.createElement("input");
+          inp.type = "number";
+          inp.min = f.min_val ?? 0;
+          inp.max = f.max_val ?? 10000;
+          inp.step = f.step ?? 1;
+          inp.value = val;
+          inp.onchange = () => onSave({ [f.key]: parseInt(inp.value, 10) });
+          label.appendChild(title);
+          label.appendChild(inp);
+        } else {
+          const title = document.createElement("span");
+          title.textContent = f.label;
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.value = String(val ?? "");
+          inp.placeholder = f.description || "";
+          inp.onchange = () => onSave({ [f.key]: inp.value });
+          label.appendChild(title);
+          label.appendChild(inp);
+        }
+        container.appendChild(label);
+      });
+    }
+
+    function renderPresetChips(container, schema, onPick) {
+      container.innerHTML = "";
+      if (!schema || !Array.isArray(schema.presets)) return;
+      schema.presets.forEach((p) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "preset-chip" + (schema.active_preset_id === p.id ? " active" : "");
+        if (schema.active_preset_id === p.id) {
+          chip.style.borderColor = "var(--accent)";
+          chip.style.color = "var(--accent)";
+        }
+        chip.textContent = p.name;
+        chip.title = p.description || "";
+        chip.onclick = () => onPick(p.id);
+        container.appendChild(chip);
+      });
+    }
+
+    async function loadTtsModelSettings(modelId) {
+      const res = await api(`/api/models/${encodeURIComponent(modelId)}/settings`);
+      state.ttsSchema = await res.json();
+      $("modelSettingsMeta").textContent = `Model: ${modelId} · Preset: ${state.ttsSchema.active_preset_id}`;
+      renderPresetChips($("ttsPresetChips"), state.ttsSchema, async (presetId) => {
+        await api(`/api/models/${encodeURIComponent(modelId)}/settings`, {
+          method: "POST",
+          body: JSON.stringify({ preset_id: presetId }),
+        });
+        await loadTtsModelSettings(modelId);
+        showToast(`Preset applied: ${presetId}`);
+      });
+      renderDynamicFields($("ttsDynamicSettings"), state.ttsSchema, async (patch) => {
+        const r = await api(`/api/models/${encodeURIComponent(modelId)}/settings`, {
+          method: "POST",
+          body: JSON.stringify({ settings: patch }),
+        });
+        state.ttsSchema = await r.json();
+        showToast(`Saved ${Object.keys(patch).join(", ")} for ${modelId}`);
+      });
+    }
+
+    function renderPronunciation() {
+      const box = $("lexList");
+      box.innerHTML = "";
+      Object.entries(state.pronunciation || {}).forEach(([term, spoken]) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "preset-chip";
+        chip.textContent = `${term} → ${spoken} ×`;
+        chip.title = "Click to remove override";
+        chip.onclick = async () => {
+          const next = { ...state.pronunciation };
+          delete next[term];
+          const r = await api("/api/pronunciation", {
+            method: "POST",
+            body: JSON.stringify({ overrides: next, replace: true }),
+          });
+          state.pronunciation = (await r.json()).overrides;
+          renderPronunciation();
+          showToast(`Removed "${term}"`);
+        };
+        box.appendChild(chip);
+      });
+    }
+
+    async function loadSttState() {
+      const r = await api("/api/stt/state");
+      state.sttState = await r.json();
+      const sel = $("sttModelSelect");
+      if (!sel.options.length) {
+        state.sttModels.forEach((m) => {
+          const opt = document.createElement("option");
+          opt.value = m.id;
+          opt.textContent = `${m.name} [${m.backend.engine_mode}]`;
+          sel.appendChild(opt);
+        });
+      }
+      sel.value = state.sttState.stt_model_id;
+      const schemaWithVals = {
+        ...state.sttState.schema,
+        active_preset_id: state.sttState.active_preset_id,
+        values: state.sttState.settings,
+      };
+      $("sttMeta").textContent = `Active: ${state.sttState.stt_model.name} · Backend: ${state.sttState.stt_model.backend.engine_mode} · Preset: ${state.sttState.active_preset_id}`;
+      renderPresetChips($("sttPresetChips"), schemaWithVals, async (presetId) => {
+        await api("/api/stt/select", {
+          method: "POST",
+          body: JSON.stringify({ model_id: state.sttState.stt_model_id, preset_id: presetId }),
+        });
+        await loadSttState();
+        showToast(`STT preset: ${presetId}`);
+      });
+      renderDynamicFields($("sttDynamicSettings"), schemaWithVals, async (patch) => {
+        await api("/api/stt/select", {
+          method: "POST",
+          body: JSON.stringify({ model_id: state.sttState.stt_model_id, settings: patch }),
+        });
+        await loadSttState();
+        showToast(`Saved STT setting: ${Object.keys(patch).join(", ")}`);
+      });
+    }
+
+    async function previewNormalization() {
+      const text = $("speechInput").value.trim() || "macOS v2.2.0 runs Kokoro at 24 kHz with 48 GB VRAM for $19.99.";
+      const r = await api("/api/pronunciation/preview", {
+        method: "POST",
+        body: JSON.stringify({ text, model_id: state.current ? state.current.selection.model_id : undefined }),
+      });
+      const d = await r.json();
+      $("normPreviewBox").innerHTML = `<strong>Raw:</strong> ${esc(d.original)}<br><strong>Spoken (Accuracy Rules):</strong> ${esc(d.normalized)}`;
+    }
+
+    async function runAccuracyVerify() {
+      const btn = $("verifyAccuracyBtn");
+      btn.disabled = true;
+      btn.textContent = "Verifying…";
+      try {
+        const text = $("speechInput").value.trim() || "macOS v2.2.0 runs Kokoro at 24 kHz with 48 GB VRAM and costs $19.99.";
+        const r = await api("/api/accuracy/verify", {
+          method: "POST",
+          body: JSON.stringify({ text }),
+        });
+        const d = await r.json();
+        const box = $("accuracyResultBox");
+        box.style.display = "grid";
+        box.innerHTML = `
+          <div class="kpi"><div class="kpi-label">Round-Trip Accuracy</div><div class="kpi-val">${esc(d.accuracy_pct)}%</div></div>
+          <div class="kpi"><div class="kpi-label">WER / CER</div><div class="kpi-val">${esc(d.wer_pct)}% / ${esc(d.cer_pct)}%</div></div>
+          <div class="kpi"><div class="kpi-label">TTS TTFA / RTF</div><div class="kpi-val">${esc(d.tts_metrics.ttfa_ms)} ms / ${esc(d.tts_metrics.rtf)}</div></div>
+          <div class="kpi"><div class="kpi-label">STT (${esc(d.stt_metrics.engine_mode)})</div><div class="kpi-val">${esc(d.stt_metrics.transcribe_ms)} ms</div></div>
+        `;
+        const diffs = (d.word_diffs || []).slice(0, 8).map((df) =>
+          `${esc(df.op.toUpperCase())}: "${esc(df.expected)}" → "${esc(df.heard)}"`
+        ).join(" · ");
+        $("accuracyDiffBox").innerHTML = `<strong>Normalized TTS:</strong> ${esc(d.normalized_tts_text)}<br><strong>Whisper Heard:</strong> ${esc(d.transcribed_text)}${diffs ? `<br><strong>Diffs:</strong> ${diffs}` : ""}`;
+        if (d.audio_wav_base64) {
+          $("audioPlayer").src = "data:audio/wav;base64," + d.audio_wav_base64;
+        }
+        showToast(`Accuracy check: ${d.accuracy_pct}% (WER ${d.wer_pct}%)`);
+      } catch (err) {
+        showToast("Accuracy verify failed: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Verify TTS Accuracy (Whisper Round-Trip)";
+      }
+    }
+
+    async function transcribeUploadedFile() {
+      const inp = $("sttFileInput");
+      if (!inp.files || !inp.files.length) {
+        showToast("Pick an audio file first.");
+        return;
+      }
+      const fd = new FormData();
+      fd.append("file", inp.files[0]);
+      fd.append("model", $("sttModelSelect").value);
+      fd.append("response_format", $("sttFormatSelect").value);
+      const outBox = $("sttOutputBox");
+      outBox.style.display = "block";
+      outBox.textContent = "Transcribing…";
+      try {
+        const res = await fetch("/v1/audio/transcriptions", { method: "POST", body: fd });
+        if (!res.ok) throw new Error(await res.text());
+        outBox.textContent = await res.text();
+      } catch (err) {
+        outBox.textContent = "Error: " + err.message;
+      }
+    }
+
     async function selectUpdate(payload) {
       try {
         const res = await api("/api/select", {
@@ -963,6 +1299,9 @@
         renderProfiles();
         renderModels();
         syncVoiceControls();
+        if (payload.model_id) {
+          await loadTtsModelSettings(payload.model_id);
+        }
         showToast(`Switched to ${state.current.active_model.name} (${state.current.selection.profile_id})`);
       } catch (e) {
         showToast("Error: " + e.message);
@@ -1193,21 +1532,26 @@
     }
 
     async function loadAll() {
-      const [healthRes, modelsRes, profilesRes, stateRes, fleetRes] = await Promise.all([
+      const [healthRes, modelsRes, sttRes, profilesRes, stateRes, fleetRes, lexRes] = await Promise.all([
         api("/api/health"),
         api("/api/models"),
+        api("/api/stt-models"),
         api("/api/profiles"),
         api("/api/state"),
         api("/api/fleet"),
+        api("/api/pronunciation"),
       ]);
       const health = await healthRes.json();
       const modelsData = await modelsRes.json();
+      const sttData = await sttRes.json();
       const profilesData = await profilesRes.json();
       const fleetData = await fleetRes.json();
       state.current = await stateRes.json();
       state.models = modelsData.models;
+      state.sttModels = sttData.models || [];
       state.profiles = profilesData.profiles;
       state.fleet = fleetData.devices || [];
+      state.pronunciation = (await lexRes.json()).overrides || {};
 
       const advSel = $("advDevice");
       advSel.innerHTML = "";
@@ -1224,6 +1568,9 @@
       renderProfiles();
       renderModels();
       syncVoiceControls();
+      renderPronunciation();
+      await loadTtsModelSettings(state.current.selection.model_id);
+      await loadSttState();
       if (state.fleet.length) {
         runAdvisor();
       }
@@ -1320,6 +1667,43 @@
       runBenchmark(picks.length ? picks : [state.current.selection.model_id], [state.current.selection.profile_id]);
     };
     $("installBtn").onclick = showInstallGuide;
+    $("resetModelSettingsBtn").onclick = async () => {
+      const mid = state.current.selection.model_id;
+      await api(`/api/models/${encodeURIComponent(mid)}/settings`, {
+        method: "POST",
+        body: JSON.stringify({ reset: true }),
+      });
+      await loadTtsModelSettings(mid);
+      showToast("Reset model settings to defaults");
+    };
+    $("addLexBtn").onclick = async () => {
+      const term = $("lexTerm").value.trim();
+      const spoken = $("lexSpoken").value.trim();
+      if (!term || !spoken) {
+        showToast("Enter both term and spoken form.");
+        return;
+      }
+      const r = await api("/api/pronunciation", {
+        method: "POST",
+        body: JSON.stringify({ overrides: { [term]: spoken } }),
+      });
+      state.pronunciation = (await r.json()).overrides;
+      $("lexTerm").value = "";
+      $("lexSpoken").value = "";
+      renderPronunciation();
+      showToast(`Saved "${term}" → "${spoken}"`);
+    };
+    $("previewNormBtn").onclick = previewNormalization;
+    $("sttModelSelect").onchange = async () => {
+      await api("/api/stt/select", {
+        method: "POST",
+        body: JSON.stringify({ model_id: $("sttModelSelect").value }),
+      });
+      await loadSttState();
+      showToast(`Switched STT to ${$("sttModelSelect").value}`);
+    };
+    $("verifyAccuracyBtn").onclick = runAccuracyVerify;
+    $("transcribeFileBtn").onclick = transcribeUploadedFile;
 
     loadAll().catch((err) => showToast("Failed to load hub: " + err.message));
   </script>

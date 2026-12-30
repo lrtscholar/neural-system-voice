@@ -10,6 +10,7 @@ dependencies = [
     "uvicorn[standard]>=0.32.0",
     "numpy>=1.26.0",
     "pydantic>=2.9.0",
+    "python-multipart>=0.0.18",
 ]
 
 [project.optional-dependencies]
@@ -24,9 +25,19 @@ piper = [
 sherpa = [
     "sherpa-onnx>=1.10.0",
 ]
+whisper = [
+    "faster-whisper>=1.1.0",
+]
+mlx-whisper = [
+    "mlx-whisper>=0.4.0",
+]
+stt = [
+    "faster-whisper>=1.1.0",
+]
 all-cpu = [
     "kokoro-onnx>=0.4.0",
     "onnxruntime>=1.19.0",
+    "faster-whisper>=1.1.0",
 ]
 dev = [
     "pytest>=8.3.0",

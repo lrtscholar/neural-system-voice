@@ -31,6 +31,7 @@ python3 -m py_compile \
   platforms/windows/sapi5_bridge/windows_bridge.py \
   hub/neural_voice_hub/*.py \
   hub/neural_voice_hub/backends/*.py \
+  hub/neural_voice_hub/stt_backends/*.py \
   hub/tests/*.py
 echo "OK: Python scripts and Hub sources compiled cleanly."
 

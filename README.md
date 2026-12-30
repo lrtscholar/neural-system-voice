@@ -3,9 +3,9 @@
 **Local, privacy-first, human-like neural Text-to-Speech as your native default system voice across macOS, Windows, Android, and iPadOS — with one-click model & latency profile switching from ultra-fast 9 MB CPU voices to studio-grade expressiveness.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Catalog Schema](https://img.shields.io/badge/Catalog-26%20TTS%20%2B%2016%20STT%20Models-brightgreen.svg)](catalog/models.json)
+[![Catalog Schema](https://img.shields.io/badge/Catalog-26%20TTS%20%2B%2018%20STT%20Models-brightgreen.svg)](catalog/models.json)
 [![Benchmarks](https://img.shields.io/badge/Benchmarks-Dec%202026%20TTS%2FSTT%20Guide-orange.svg)](docs/TTS_MODEL_BENCHMARKS_2026.md)
-[![Standalone macOS Edition](https://img.shields.io/badge/macOS%20Standalone-Swift%20%2B%20MLX%20v2.1-black.svg)](https://github.com/lrtscholar/neural-voice-macos)
+[![Standalone macOS Edition](https://img.shields.io/badge/macOS%20Standalone-Swift%20%2B%20MLX%20v2.2-black.svg)](https://github.com/lrtscholar/neural-voice-macos)
 
 > **Looking for the dedicated Apple Silicon macOS-only installation?**
 > Each OS benefits from a specialized native build for maximum efficiency. For Mac users who want a **100% native Swift + MLX Metal edition** with **zero Python, zero background localhost server, Menu Bar controls, 28-speaker Custom Voice Blender, live sandboxed `config.json` IPC, and a turnkey `.dmg` / installer**, use the standalone repository: **[`lrtscholar/neural-voice-macos`](https://github.com/lrtscholar/neural-voice-macos)**.
@@ -17,7 +17,8 @@
 Built-in OS voices sound robotic, while cloud TTS APIs require internet access, subscriptions, and send your private screen content to remote servers. **Neural System Voice** bridges modern 2025–2026 open-weight neural TTS models directly into each operating system's native accessibility & speech-synthesis layer:
 
 - **100% Local & Offline**: Runs on CPU (even older laptops & budget phones), Apple Silicon Metal/ANE, or desktop GPUs.
-- **Click-to-Switch Model Catalog (`catalog/models.json`, Schema 2.0)**: Switch instantly between **26 curated TTS models + 16 STT/ASR models** across 3 tiers (`ultra-fast-cpu`, `balanced`, `studio`) with verified code-vs-weight license gates and **5-device hardware fleet budgets** (Mac M5 Max, RTX 5090 Mobile 24 GB, iPad Pro M5, Samsung Galaxy S25 Ultra, iPhone 12).
+- **Click-to-Switch Model Catalog (`catalog/models.json`, Schema 2.0)**: Switch instantly between **26 curated TTS models + 18 STT/ASR models** (including **Whisper Large-v3-Turbo / Small / Base**) across 3 tiers (`ultra-fast-cpu`, `balanced`, `studio`) with verified code-vs-weight license gates, **independent per-model settings & 3–5 curated presets per model**, and **5-device hardware fleet budgets** (Mac M5 Max, RTX 5090 Mobile 24 GB, iPad Pro M5, Samsung Galaxy S25 Ultra, iPhone 12).
+- **Accurate TTS + Open-Source Whisper STT & Closed-Loop Verifier**: Configurable accuracy normalization (technical units, currency, versions, acronyms, code identifiers, editable pronunciation dictionary), real local `faster-whisper` transcription (`POST /v1/audio/transcriptions` with `json`/`verbose_json`/`text`/`srt`/`vtt`), and round-trip **TTS → Whisper WER/CER verification** (`POST /api/accuracy/verify`).
 - **5-Gate Hardware & Topology Advisor (`/api/advisor/evaluate`, `/api/advisor/topology`)**: Automatically enforces License Compliance → Usable App RAM/VRAM & Jetsam Ceilings → Architecture Fit → Streaming Latency → Pattern A (Local-Hub + Thin-Client), Pattern B (Tiered On-Device), and Pattern C (Unified Minimal Cross-Platform).
 - **Dual-Budget Streaming & Latency Profiles**: Pick **`ultra-low`** (120 ms target TTFA for VoiceOver/Narrator/TalkBack), **`balanced`** (220 ms target TTFA for daily reading), or **`studio`** (full-sentence cadence for audiobooks & articles).
 - **Zero-Click Audio Hygiene**: Automatic edge-silence trimming, raised-cosine seam crossfades, `tanh` soft-clipping, SSML/Markdown/URL normalization, and studio multi-voice embedding blending (e.g. `Kokoro Heart Natural = 0.72 * af_heart + 0.28 * af_bella`).

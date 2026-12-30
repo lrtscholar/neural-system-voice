@@ -20,18 +20,24 @@ import platform
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from . import __version__
+from .accuracy import verify_tts_accuracy
 from .advisor import EvaluationCriteria, evaluate_models, plan_fleet_topology
 from .audio_dsp import format_voice_blend
 from .backends import BackendRegistry, KokoroOnnxBackend
 from .catalog import ModelCatalog, load_catalog
 from .config import HubStateStore, default_cache_dir
 from .engine import NeuralVoiceEngine
+from .model_settings import get_model_settings_profile
+from .ssml import AccuracyOptions, normalize_input
+from .stt_backends import STTBackendRegistry
+from .stt_backends.base import format_srt, format_vtt
+from .stt_engine import NeuralSTTEngine
 
 DEFAULT_BENCHMARK_TEXT = (
     "Welcome to the Neural System Voice Hub, where you can switch between ultra-fast "
@@ -107,6 +113,40 @@ class AdvisorTopologyRequest(BaseModel):
     mac_memory_gb: int = Field(default=64, ge=36, le=128)
     ipad_memory_gb: int = Field(default=12, ge=8, le=16)
     s25_memory_gb: int = Field(default=12, ge=8, le=16)
+
+
+class ModelSettingsUpdateRequest(BaseModel):
+    preset_id: str | None = None
+    settings: dict[str, Any] | None = None
+    reset: bool = False
+
+
+class PronunciationUpdateRequest(BaseModel):
+    overrides: dict[str, str] = Field(default_factory=dict)
+    replace: bool = False
+
+
+class PronunciationPreviewRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=8000)
+    model_id: str | None = None
+    overrides: dict[str, str] | None = None
+
+
+class STTSelectRequest(BaseModel):
+    model_id: str | None = None
+    preset_id: str | None = None
+    settings: dict[str, Any] | None = None
+
+
+class AccuracyVerifyRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=4000)
+    tts_model_id: str | None = None
+    stt_model_id: str | None = None
+    profile_id: str | None = None
+    voice: str | None = None
+    speed: float | None = Field(default=None, ge=0.65, le=1.40)
+    expected_text: str | None = None
+    force_preview: bool = False
 
 
 def _static_dir() -> Path:
@@ -187,6 +227,8 @@ def create_app(
         allow_preview_fallback=allow_preview_fallback,
     )
     engine = NeuralVoiceEngine(registry=registry)
+    stt_registry = STTBackendRegistry(cache_dir=resolved_cache)
+    stt_engine = NeuralSTTEngine(registry=stt_registry)
 
     app = FastAPI(
         title="Neural System Voice Hub",
@@ -218,6 +260,24 @@ def create_app(
     app.state.store = store
     app.state.registry = registry
     app.state.engine = engine
+    app.state.stt_registry = stt_registry
+    app.state.stt_engine = stt_engine
+
+    def _accuracy_options_for(model_id: str) -> AccuracyOptions:
+        try:
+            eff = store.get_effective_settings(model_id)
+        except ValueError:
+            eff = {}
+        return AccuracyOptions.from_settings(eff, store.selection.pronunciation_overrides)
+
+    def _enriched_stt_model(model_id: str) -> dict[str, Any]:
+        spec = catalog.stt_models[model_id]
+        status = stt_registry.status(spec)
+        data = spec.to_dict()
+        data["active"] = model_id == store.selection.stt_model_id
+        data["active_preset_id"] = store.get_active_preset_id(model_id)
+        data["backend"] = status.to_dict()
+        return data
 
     def _enriched_model(model_id: str) -> dict[str, Any]:
         spec = catalog.models[model_id]
@@ -247,6 +307,12 @@ def create_app(
             "selection": store.selection.to_dict(),
             "active_model": _enriched_model(model.id),
             "active_profile": profile.to_dict(),
+            "active_model_settings": store.get_effective_settings(model.id),
+            "active_preset_id": store.get_active_preset_id(model.id),
+            "active_stt_model": _enriched_stt_model(store.selection.stt_model_id),
+            "stt_preset_id": store.get_active_preset_id(store.selection.stt_model_id),
+            "stt_settings": store.get_effective_settings(store.selection.stt_model_id),
+            "pronunciation_overrides": dict(store.selection.pronunciation_overrides),
             "effective_budget": {
                 "first_chunk_chars": budget.first_chunk_chars,
                 "max_chunk_chars": budget.max_chunk_chars,
@@ -316,9 +382,218 @@ def create_app(
     def api_stt_models() -> dict[str, Any]:
         return {
             "catalog_source": catalog.source_path,
+            "active_stt_model_id": store.selection.stt_model_id,
             "count": len(catalog.stt_models),
-            "models": [m.to_dict() for m in catalog.stt_models.values()],
+            "models": [_enriched_stt_model(mid) for mid in catalog.stt_models],
         }
+
+    @app.get("/api/models/{model_id}/settings")
+    def api_get_model_settings(model_id: str) -> dict[str, Any]:
+        spec = store.resolve_any_model(model_id)
+        if spec is None:
+            raise HTTPException(status_code=404, detail=f"Unknown model_id: {model_id}")
+        profile = get_model_settings_profile(spec)
+        return {
+            **profile.to_dict(),
+            "active_preset_id": store.get_active_preset_id(spec.id),
+            "values": store.get_effective_settings(spec.id),
+            "overrides": store.selection.per_model_settings.get(spec.id, {}),
+        }
+
+    @app.post("/api/models/{model_id}/settings")
+    def api_update_model_settings(model_id: str, req: ModelSettingsUpdateRequest) -> dict[str, Any]:
+        spec = store.resolve_any_model(model_id)
+        if spec is None:
+            raise HTTPException(status_code=404, detail=f"Unknown model_id: {model_id}")
+        try:
+            values = store.update_model_settings(
+                spec.id,
+                req.settings,
+                preset_id=req.preset_id,
+                reset=req.reset,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        profile = get_model_settings_profile(spec)
+        return {
+            **profile.to_dict(),
+            "active_preset_id": store.get_active_preset_id(spec.id),
+            "values": values,
+            "overrides": store.selection.per_model_settings.get(spec.id, {}),
+        }
+
+    @app.get("/api/pronunciation")
+    def api_get_pronunciation() -> dict[str, Any]:
+        return {
+            "count": len(store.selection.pronunciation_overrides),
+            "overrides": dict(store.selection.pronunciation_overrides),
+        }
+
+    @app.post("/api/pronunciation")
+    def api_update_pronunciation(req: PronunciationUpdateRequest) -> dict[str, Any]:
+        updated = store.update_pronunciation(req.overrides, replace=req.replace)
+        return {
+            "count": len(updated),
+            "overrides": updated,
+        }
+
+    @app.post("/api/pronunciation/preview")
+    def api_preview_pronunciation(req: PronunciationPreviewRequest) -> dict[str, Any]:
+        target_id = req.model_id or store.selection.model_id
+        try:
+            eff = store.get_effective_settings(target_id)
+        except ValueError:
+            eff = {}
+        overrides = (
+            req.overrides if req.overrides is not None else store.selection.pronunciation_overrides
+        )
+        accuracy = AccuracyOptions.from_settings(eff, overrides)
+        raw_norm = normalize_input(req.text, accuracy=None)
+        acc_norm = normalize_input(req.text, accuracy=accuracy)
+        return {
+            "original": req.text,
+            "baseline_normalized": raw_norm.text,
+            "normalized": acc_norm.text,
+            "speed_multiplier": acc_norm.speed_multiplier,
+            "options": {
+                "expand_units": accuracy.expand_units,
+                "expand_currency": accuracy.expand_currency,
+                "expand_versions": accuracy.expand_versions,
+                "expand_acronyms": accuracy.expand_acronyms,
+                "split_code_identifiers": accuracy.split_code_identifiers,
+                "normalize_urls": accuracy.normalize_urls,
+            },
+        }
+
+    @app.get("/api/stt/state")
+    def api_stt_state() -> dict[str, Any]:
+        spec = store.active_stt_model()
+        profile = get_model_settings_profile(spec)
+        return {
+            "stt_model_id": spec.id,
+            "stt_model": _enriched_stt_model(spec.id),
+            "active_preset_id": store.get_active_preset_id(spec.id),
+            "settings": store.get_effective_settings(spec.id),
+            "schema": profile.to_dict(),
+        }
+
+    @app.post("/api/stt/select")
+    def api_stt_select(req: STTSelectRequest) -> dict[str, Any]:
+        try:
+            store.update_stt_selection(
+                req.model_id,
+                preset_id=req.preset_id,
+                settings=req.settings,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return api_stt_state()
+
+    @app.post("/v1/audio/transcriptions")
+    async def openai_audio_transcriptions(
+        file: UploadFile = File(...),
+        model: str | None = Form(default=None),
+        language: str | None = Form(default=None),
+        prompt: str | None = Form(default=None),
+        temperature: float | None = Form(default=None),
+        response_format: str = Form(default="json"),
+        beam_size: int | None = Form(default=None),
+        vad_filter: bool | None = Form(default=None),
+        word_timestamps: bool | None = Form(default=None),
+    ) -> Response:
+        model_id = model or store.selection.stt_model_id
+        if model_id in ("whisper-1", "whisper"):
+            model_id = store.selection.stt_model_id
+        spec = catalog.get_stt_model(model_id)
+        if spec is None:
+            spec = store.active_stt_model()
+
+        settings = dict(store.get_effective_settings(spec.id))
+        if language is not None and language.strip():
+            settings["language"] = language.strip()
+        if prompt is not None:
+            settings["initial_prompt"] = prompt
+        if temperature is not None:
+            settings["temperature"] = float(temperature)
+        if beam_size is not None:
+            settings["beam_size"] = int(beam_size)
+        if vad_filter is not None:
+            settings["vad_filter"] = bool(vad_filter)
+        if word_timestamps is not None:
+            settings["word_timestamps"] = bool(word_timestamps)
+        if response_format in ("srt", "vtt") and word_timestamps is None:
+            settings["word_timestamps"] = True
+
+        audio_bytes = await file.read()
+        if not audio_bytes:
+            raise HTTPException(status_code=400, detail="Uploaded audio file is empty.")
+
+        try:
+            result = stt_engine.transcribe_bytes(
+                audio_bytes,
+                filename=file.filename or "audio.wav",
+                model=spec,
+                settings=settings,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        fmt = response_format.lower()
+        if fmt == "text":
+            return PlainTextResponse(result.text)
+        if fmt == "srt":
+            return PlainTextResponse(format_srt(result.segments), media_type="text/plain; charset=utf-8")
+        if fmt == "vtt":
+            return PlainTextResponse(format_vtt(result.segments), media_type="text/vtt; charset=utf-8")
+        if fmt == "verbose_json":
+            import json as _json
+
+            return Response(content=_json.dumps(result.to_dict()), media_type="application/json")
+        import json as _json
+
+        return Response(
+            content=_json.dumps({"text": result.text, "model": result.model_id, "engine_mode": result.engine_mode}),
+            media_type="application/json",
+        )
+
+    @app.post("/api/accuracy/verify")
+    def api_accuracy_verify(req: AccuracyVerifyRequest) -> dict[str, Any]:
+        tts_model = catalog.get_model(req.tts_model_id) if req.tts_model_id else store.active_model()
+        if tts_model is None:
+            raise HTTPException(status_code=400, detail=f"Unknown tts_model_id: {req.tts_model_id}")
+        stt_model = catalog.get_stt_model(req.stt_model_id) if req.stt_model_id else store.active_stt_model()
+        if stt_model is None:
+            raise HTTPException(status_code=400, detail=f"Unknown stt_model_id: {req.stt_model_id}")
+        profile = catalog.get_profile(req.profile_id) if req.profile_id else store.active_profile()
+        if profile is None:
+            raise HTTPException(status_code=400, detail=f"Unknown profile_id: {req.profile_id}")
+
+        voice_spec = req.voice or (
+            store.selection.voice_spec
+            if tts_model.id == store.selection.model_id
+            else (tts_model.default_voices[0] if tts_model.default_voices else "af_heart")
+        )
+        speed = req.speed if req.speed is not None else store.selection.speed
+        budget = (
+            store.selection.chunk_budget(profile)
+            if tts_model.id == store.selection.model_id and profile.id == store.selection.profile_id
+            else profile.to_chunk_budget()
+        )
+        return verify_tts_accuracy(
+            req.text,
+            tts_engine=engine,
+            stt_engine=stt_engine,
+            tts_model=tts_model,
+            stt_model=stt_model,
+            profile=profile,
+            voice_spec=voice_spec,
+            speed=speed,
+            budget=budget,
+            accuracy_options=_accuracy_options_for(tts_model.id),
+            stt_settings=store.get_effective_settings(stt_model.id),
+            expected_text=req.expected_text,
+            force_preview=req.force_preview,
+        )
 
     @app.get("/api/fleet")
     def api_fleet() -> dict[str, Any]:
@@ -439,6 +714,7 @@ def create_app(
                     voice_spec=voice_spec,
                     speed=speed,
                     budget=budget,
+                    accuracy=_accuracy_options_for(model.id),
                     force_preview=req.force_preview,
                 )
                 entry = synth.metrics.to_dict()
@@ -552,6 +828,7 @@ def create_app(
                 voice_spec=voice_spec,
                 speed=speed,
                 budget=budget,
+                accuracy=_accuracy_options_for(model.id),
                 response_format=req.response_format,
             )
             return StreamingResponse(
@@ -572,6 +849,7 @@ def create_app(
             voice_spec=voice_spec,
             speed=speed,
             budget=budget,
+            accuracy=_accuracy_options_for(model.id),
         )
         payload = (
             result.to_wav_bytes()
