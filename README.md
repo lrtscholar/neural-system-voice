@@ -166,7 +166,7 @@ Configure your Apple Team & App Group (`group.com.neuralsystemvoice.shared`) in 
 Large neural weights (`*.onnx`, `*.safetensors`, `*.npz`, `*.bin`, `*.gguf`) are strictly gitignored and never stored in this repository. Use the catalog helper to inspect or fetch models locally:
 
 ```bash
-# List all 26 TTS + 16 STT models and 5-device resource budgets
+# List all 26 TTS + 18 STT models and 5-device resource budgets
 python3 scripts/download_catalog_models.py --list --device mac-m5-max --commercial-only --safe-only
 
 # Download Kokoro-82M INT8 ONNX into ./models/kokoro-82m-onnx-int8/
@@ -183,9 +183,11 @@ python3 scripts/download_catalog_models.py --model kokoro-82m-onnx-int8
 ```text
 neural-system-voice/
 ├── catalog/
-│   └── models.json               # Single source of truth: Schema 2.0 (26 TTS + 16 STT, 5-device fleet)
+│   └── models.json               # Single source of truth: Schema 2.0 (26 TTS + 18 STT, 5-device fleet)
 ├── docs/
-│   └── TTS_MODEL_BENCHMARKS_2026.md  # 2025–2026 TTS leaderboards, RTF/UTMOS tables & matrix
+│   ├── OPEN_SOURCE_TTS_STT_DECISION_GUIDE_DEC_2026.md  # Full Dec 2026 5-device TTS & STT research guide (LLM-ready)
+│   ├── LLM_ENGINEERING_HANDOFF.md                      # Measured benchmarks, solved traps & roadmap for future LLMs
+│   └── TTS_MODEL_BENCHMARKS_2026.md                    # 2025–2026 TTS leaderboards, RTF/UTMOS tables & matrix
 ├── hub/                          # Cross-platform Click-to-Switch Web UI + OpenAI CPU API
 ├── platforms/
 │   ├── macos/                    # Native MLX Metal AVSpeechSynthesisProviderAudioUnit
