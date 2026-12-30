@@ -5,6 +5,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Catalog Schema](https://img.shields.io/badge/Catalog-18%20Curated%20Models-brightgreen.svg)](catalog/models.json)
 [![Benchmarks](https://img.shields.io/badge/Benchmarks-2025--2026%20TTS%20Guide-orange.svg)](docs/TTS_MODEL_BENCHMARKS_2026.md)
+[![Standalone macOS Edition](https://img.shields.io/badge/macOS%20Standalone-Swift%20%2B%20MLX%20v2.0-black.svg)](https://github.com/lrtscholar/neural-voice-macos)
+
+> **Looking for the dedicated Apple Silicon macOS-only installation?**
+> Each OS benefits from a specialized native build for maximum efficiency. For Mac users who want a **100% native Swift + MLX Metal edition** with **zero Python, zero background localhost server, Menu Bar controls, 28-speaker Custom Voice Blender, live sandboxed `config.json` IPC, and a turnkey `.dmg` / installer**, use the standalone repository: **[`lrtscholar/neural-voice-macos`](https://github.com/lrtscholar/neural-voice-macos)**.
 
 ---
 
@@ -98,14 +102,19 @@ Open **[http://127.0.0.1:8765](http://127.0.0.1:8765)** to click-to-switch model
 
 ### 2. macOS (Apple Silicon — Native `AVSpeechSynthesisProviderAudioUnit`)
 
-Recommended default: **`kokoro-82m-mlx`** (`Kokoro Heart Natural` blend; ultra-fast option: **`paradee-8m-int8`**).
+> **Recommended for Mac-only users:** Install the dedicated, zero-Python standalone Swift + MLX edition **[`lrtscholar/neural-voice-macos`](https://github.com/lrtscholar/neural-voice-macos)** (v2.0: Menu Bar switcher, 9 system voices including live-tunable `Kokoro Custom`, 3 MLX GPU cache/latency profiles, offline sandbox, and `.dmg` packager):
+> ```bash
+> git clone https://github.com/lrtscholar/neural-voice-macos.git && cd neural-voice-macos && ./install.sh
+> ```
+
+Or build the bundled macOS companion target from this monorepo (recommended default: **`kokoro-82m-mlx`**; ultra-fast option: **`paradee-8m-int8`**):
 
 ```bash
 cd platforms/macos
 ./install-macos.sh
 ```
 
-Installs `/Applications/KokoroVoice.app`, registers the Audio Unit extension with `pluginkit`, and exposes **Kokoro Heart Natural** in **System Settings → Accessibility → Spoken Content → System Voice**. See [`platforms/macos/`](platforms/macos/).
+Installs `/Applications/KokoroVoice.app`, registers the Audio Unit extension with `pluginkit`, and exposes **Kokoro Heart Natural** in **System Settings → Accessibility → Spoken Content → System Voice**. See [`platforms/macos/`](platforms/macos/) or the standalone **[`neural-voice-macos`](https://github.com/lrtscholar/neural-voice-macos)** repo.
 
 ### 3. Windows 10/11 (Native SAPI 5 / OneCore COM Bridge)
 
