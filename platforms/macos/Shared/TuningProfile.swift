@@ -188,15 +188,26 @@ public enum TTSEngineCatalog {
             summary: "CPU-portable INT8 Kokoro with full speaker-embedding voice blending."
         ),
         TTSEngineEntry(
+            id: "gradium-phonon-31m-en",
+            name: "Gradium Phonon 31M (EN)",
+            tier: .ultraFastCPU,
+            runtimeLabel: "Companion Hub · xn-ptts / GGUF",
+            diskMB: 65,
+            appleSiliconRTF: 0.03,
+            recommendedProfile: .ultraLow,
+            isNativeAudioUnit: false,
+            summary: "Ultra-low-latency (~7 ms TTFA) Apache-2.0 EN hybrid AR+Flow+Mimi voice agent."
+        ),
+        TTSEngineEntry(
             id: "supertonic-3-onnx",
-            name: "Supertonic 3 (5-Step ONNX)",
+            name: "Supertonic 3 (ONNX Multilingual)",
             tier: .ultraFastCPU,
             runtimeLabel: "Companion Hub · ONNX CPU",
-            diskMB: 400,
+            diskMB: 123,
             appleSiliconRTF: 0.08,
             recommendedProfile: .ultraLow,
             isNativeAudioUnit: false,
-            summary: "Native 44.1 kHz output across 31 languages with zero-shot cloning."
+            summary: "Compact 123 MB 44.1 kHz output across 31 languages (OpenRAIL-M; preset styles, no cloning)."
         ),
         TTSEngineEntry(
             id: "pocket-tts-100m",
@@ -207,18 +218,7 @@ public enum TTSEngineCatalog {
             appleSiliconRTF: 0.16,
             recommendedProfile: .balanced,
             isNativeAudioUnit: false,
-            summary: "MIT-licensed streaming audio LM with cached-KV zero-shot voice cloning."
-        ),
-        TTSEngineEntry(
-            id: "chatterbox-turbo-350m",
-            name: "Chatterbox-Turbo (350M)",
-            tier: .studio,
-            runtimeLabel: "Companion Hub · MLX/CPU",
-            diskMB: 720,
-            appleSiliconRTF: 0.15,
-            recommendedProfile: .studio,
-            isNativeAudioUnit: false,
-            summary: "Expressive studio voice cloning with paralinguistic tags ([laugh], [sigh])."
+            summary: "Hybrid AR+Flow streaming LM with zero-shot cloning (MIT code / CC-BY-4.0 gated weights)."
         ),
         TTSEngineEntry(
             id: "qwen3-tts-12hz-0.6b",
@@ -229,7 +229,29 @@ public enum TTSEngineCatalog {
             appleSiliconRTF: 0.22,
             recommendedProfile: .studio,
             isNativeAudioUnit: false,
-            summary: "10-language streaming studio model with natural-language style prompts."
+            summary: "Apache-2.0 10-language streaming Speech LLM with 3s cloning (replaces retired Chatterbox)."
+        ),
+        TTSEngineEntry(
+            id: "qwen3-tts-12hz-1.7b",
+            name: "Qwen3-TTS-12Hz (1.7B)",
+            tier: .studio,
+            runtimeLabel: "Companion Hub · mlx-audio",
+            diskMB: 3500,
+            appleSiliconRTF: 0.25,
+            recommendedProfile: .studio,
+            isNativeAudioUnit: false,
+            summary: "Flagship Apache-2.0 dual-track Speech LLM with 3s cloning and VoiceDesign (M5 Max / 5090)."
+        ),
+        TTSEngineEntry(
+            id: "ming-3.0-tts-tiny",
+            name: "Ming-3.0-tts-tiny (7.9B MoE)",
+            tier: .studio,
+            runtimeLabel: "Companion Hub · mlx-audio",
+            diskMB: 10500,
+            appleSiliconRTF: 0.28,
+            recommendedProfile: .studio,
+            isNativeAudioUnit: false,
+            summary: "MIT-licensed 7.9B/1.3B active MoE TTS with cloning, VoiceDesign, and multi-speaker control."
         ),
     ]
 

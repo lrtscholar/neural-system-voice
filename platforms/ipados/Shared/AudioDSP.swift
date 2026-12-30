@@ -50,4 +50,28 @@ public enum AudioDSP {
         }
         return out
     }
+
+    /// Linear resampler so non-24 kHz models (e.g. 32 kHz Soprano-1.1 or 44.1 kHz Supertonic)
+    /// match the Audio Unit's 24 kHz output bus without pitch/speed distortion.
+    public static func resample(
+        samples: [Float],
+        from sourceRate: Double,
+        to targetRate: Double
+    ) -> [Float] {
+        guard !samples.isEmpty, sourceRate > 0, targetRate > 0 else { return samples }
+        if abs(sourceRate - targetRate) < 1.0 { return samples }
+
+        let ratio = sourceRate / targetRate
+        let outCount = max(1, Int(Double(samples.count) / ratio))
+        var result = [Float](repeating: 0, count: outCount)
+        let maxIdx = samples.count - 1
+        for i in 0..<outCount {
+            let srcPos = Double(i) * ratio
+            let idx0 = min(Int(srcPos), maxIdx)
+            let idx1 = min(idx0 + 1, maxIdx)
+            let frac = Float(srcPos - Double(idx0))
+            result[i] = samples[idx0] * (1.0 - frac) + samples[idx1] * frac
+        }
+        return result
+    }
 }

@@ -44,15 +44,22 @@ final class AdaptiveOnDeviceBackend: OnDeviceTtsBackend {
             return hubSamples
         }
 
+        // Guard against iOS/iPadOS Jetsam SIGKILL before allocating on-device weights.
+        if !DeviceMemoryGuard.canSafelyLoadOnDevice(model: model) {
+            return synthesizePlaceholderSpeechEnvelope(for: text, sampleRate: 24000.0)
+        }
+
         // Check shared App Group container for bundled/downloaded CoreML, MLX, or ONNX weights.
         let modelsDir = SharedConfigStore.shared.sharedModelsDirectory()
         let modelWeightPath = modelsDir.appendingPathComponent("\(model.id).onnx")
         if FileManager.default.fileExists(atPath: modelWeightPath.path) {
-            // Hook point for CoreML / MLX / onnxruntime-objc session execution.
-            return synthesizePlaceholderSpeechEnvelope(for: text, sampleRate: model.sampleRateHz)
+            // Hook point for CoreML / MLX / onnxruntime-objc session execution; resample to 24 kHz AU bus.
+            let raw = synthesizePlaceholderSpeechEnvelope(for: text, sampleRate: model.sampleRateHz)
+            return AudioDSP.resample(samples: raw, from: model.sampleRateHz, to: 24000.0)
         }
 
-        return synthesizePlaceholderSpeechEnvelope(for: text, sampleRate: model.sampleRateHz)
+        let fallback = synthesizePlaceholderSpeechEnvelope(for: text, sampleRate: model.sampleRateHz)
+        return AudioDSP.resample(samples: fallback, from: model.sampleRateHz, to: 24000.0)
     }
 
     private func synthesizeViaLanHub(
@@ -69,12 +76,22 @@ final class AdaptiveOnDeviceBackend: OnDeviceTtsBackend {
         request.timeoutInterval = 8.0
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
+        let secondary = config.secondaryVoice.trimmingCharacters(in: .whitespacesAndNewlines)
+        let primaryRatio = min(max(config.blendRatio, 0.0), 1.0)
+        let voiceSpec: String
+        if !secondary.isEmpty && primaryRatio < 0.99 {
+            let secWeight = max(0.0, 1.0 - primaryRatio)
+            voiceSpec = String(format: "%@*%.2f+%@*%.2f", config.primaryVoice, primaryRatio, secondary, secWeight)
+        } else {
+            voiceSpec = config.primaryVoice
+        }
+
         let body: [String: Any] = [
             "model": model.id,
             "input": text,
-            "voice": config.primaryVoice,
-            "secondary_voice": config.secondaryVoice,
-            "blend_ratio": config.blendRatio,
+            "voice": voiceSpec,
+            "secondary_voice": secondary,
+            "blend_ratio": primaryRatio,
             "speed": speed,
             "profile": config.latencyProfile.rawValue,
             "response_format": "pcm",
@@ -91,8 +108,12 @@ final class AdaptiveOnDeviceBackend: OnDeviceTtsBackend {
                   let data, !data.isEmpty else {
                 return
             }
-            let offset = (data.count > 44 && data[0] == 0x52 && data[1] == 0x49) ? 44 : 0
-            let byteCount = data.count - offset
+            let (offset, sourceSampleRate) = Self.parsePcmOffsetAndRate(
+                data: data,
+                headerRate: http.value(forHTTPHeaderField: "X-Sample-Rate"),
+                fallbackRate: model.sampleRateHz
+            )
+            let byteCount = max(0, data.count - offset)
             let sampleCount = byteCount / 2
             var floats = [Float](repeating: 0, count: sampleCount)
             data.withUnsafeBytes { rawBuf in
@@ -102,11 +123,43 @@ final class AdaptiveOnDeviceBackend: OnDeviceTtsBackend {
                     floats[i] = Float(int16Ptr[i]) / 32768.0
                 }
             }
-            resultSamples = floats
+            resultSamples = AudioDSP.resample(samples: floats, from: sourceSampleRate, to: 24000.0)
         }.resume()
 
         _ = sem.wait(timeout: .now() + 8.5)
         return resultSamples
+    }
+
+    private static func parsePcmOffsetAndRate(
+        data: Data,
+        headerRate: String?,
+        fallbackRate: Double
+    ) -> (Int, Double) {
+        var rate = headerRate.flatMap(Double.init) ?? fallbackRate
+        guard data.count > 44,
+              data[0] == 0x52, data[1] == 0x49, data[2] == 0x46, data[3] == 0x46 else {
+            return (0, rate)
+        }
+        // Read WAV fmt sample rate (little-endian UInt32 at bytes 24..27) and locate "data" chunk.
+        let wavRate = UInt32(data[24])
+            | (UInt32(data[25]) << 8)
+            | (UInt32(data[26]) << 16)
+            | (UInt32(data[27]) << 24)
+        if wavRate >= 8000 && wavRate <= 96000 {
+            rate = Double(wavRate)
+        }
+        var idx = 12
+        while idx + 8 <= data.count {
+            if data[idx] == 0x64 && data[idx + 1] == 0x61 && data[idx + 2] == 0x74 && data[idx + 3] == 0x61 {
+                return (idx + 8, rate)
+            }
+            let chunkSize = Int(UInt32(data[idx + 4])
+                | (UInt32(data[idx + 5]) << 8)
+                | (UInt32(data[idx + 6]) << 16)
+                | (UInt32(data[idx + 7]) << 24))
+            idx += 8 + max(0, chunkSize) + (chunkSize & 1)
+        }
+        return (44, rate)
     }
 
     private func synthesizePlaceholderSpeechEnvelope(for text: String, sampleRate: Double) -> [Float] {
@@ -197,7 +250,7 @@ public final class NeuralSpeechAudioUnit: AVSpeechSynthesisProviderAudioUnit {
                 if self.checkCancelled() { break }
                 let processed = AudioDSP.postProcess(
                     samples: raw,
-                    sampleRate: activeModel.sampleRateHz,
+                    sampleRate: 24000.0,
                     profile: config.latencyProfile
                 )
                 self.appendSamples(processed)

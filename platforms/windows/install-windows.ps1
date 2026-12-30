@@ -14,6 +14,8 @@
     .\install-windows.ps1 -Model "kokoro-82m-onnx-int8" -Profile "balanced"
 .EXAMPLE
     .\install-windows.ps1 -MachineWide -SkipLaunch
+.EXAMPLE
+    .\install-windows.ps1 -LanHub -BlackwellMobile -Model "kokoro-82m-onnx-int8" -Profile "balanced"
 #>
 
 [CmdletBinding()]
@@ -22,6 +24,10 @@ param(
     [ValidateSet("ultra-low", "balanced", "studio")]
     [string]$Profile = "balanced",
     [string]$HubUrl = "http://127.0.0.1:8765",
+    [ValidateRange(1, 65535)]
+    [int]$Port = 8765,
+    [switch]$LanHub,
+    [switch]$BlackwellMobile,
     [switch]$MachineWide,
     [switch]$SkipBuild,
     [switch]$SkipLaunch,
@@ -47,10 +53,16 @@ $CsProj = Join-Path $BridgeDir "NeuralSystemVoice.Sapi5\NeuralSystemVoice.Sapi5.
 $BridgePy = Join-Path $BridgeDir "windows_bridge.py"
 $HubDir = Join-Path $RepoRoot "hub"
 
+if (-not $PSBoundParameters.ContainsKey("HubUrl") -and $Port -ne 8765) {
+    $HubUrl = "http://127.0.0.1:$Port"
+}
+$HubBindHost = if ($LanHub) { "0.0.0.0" } else { "127.0.0.1" }
+
 Write-Host "Neural System Voice — Windows SAPI 5 / OneCore Installer" -ForegroundColor Green
 Write-Host "Repo Root : $RepoRoot"
 Write-Host "Model     : $Model"
 Write-Host "Profile   : $Profile"
+Write-Host "Hub Bind  : ${HubBindHost}:${Port} (Local URL: $HubUrl)"
 
 # 1. Prerequisites check
 Write-Step "Checking prerequisites"
@@ -58,6 +70,31 @@ $dotnetCmd = Get-Command dotnet -ErrorAction SilentlyContinue
 $pythonCmd = Get-Command python -ErrorAction SilentlyContinue
 if (-not $pythonCmd) { $pythonCmd = Get-Command python3 -ErrorAction SilentlyContinue }
 $uvCmd = Get-Command uv -ErrorAction SilentlyContinue
+
+# Optional Blackwell RTX 5090 Mobile (GB203, sm_120, 24 GB GDDR7) detection & env setup
+$nvidiaSmi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+$detectedRtx5090Mobile = $false
+if ($nvidiaSmi) {
+    try {
+        $gpuInfo = & $nvidiaSmi.Source --query-gpu=name,memory.total --format=csv,noheader 2>$null
+        foreach ($line in @($gpuInfo)) {
+            if ($line -match "RTX 5090" -and ($line -match "Laptop" -or $line -match "Mobile" -or $line -match "24\d{3}")) {
+                $detectedRtx5090Mobile = $true
+            }
+        }
+    } catch {
+        # Ignore nvidia-smi query failures on non-CUDA systems
+    }
+}
+
+if ($BlackwellMobile -or $detectedRtx5090Mobile) {
+    $env:TORCH_CUDA_ARCH_LIST = "12.0"
+    Write-Host "RTX 5090 Mobile (GB203 / sm_120 / 24 GB GDDR7) mode enabled:" -ForegroundColor Yellow
+    Write-Host "  - Set TORCH_CUDA_ARCH_LIST=12.0 (requires CUDA 12.8+ for native Blackwell kernels)"
+    Write-Host "  - Safe VRAM ceiling: <= 20-21 GB (do not use 32 GB desktop RTX 5090 configs)"
+    Write-Host "  - Attention backend: use FA2-Triton / FlashInfer (upstream FlashAttention-4 fails on sm_120)"
+    Write-Host "  - Quantize heavy models: MOSS-TTS -> Q8_0, VibeVoice-ASR -> 4-bit, MiMo-V2.5-ASR -> FP8"
+}
 
 if (-not $SkipBuild -and -not $dotnetCmd) {
     throw ".NET 8 SDK not found. Install it via: winget install Microsoft.DotNet.SDK.8 (or re-run with -SkipBuild)."
@@ -116,13 +153,16 @@ if (-not $MachineWide) {
 }
 & $pythonCmd.Source @regArgs
 
-# 4. Launch local Click-to-Switch Hub
+# 4. Launch local Click-to-Switch Hub (or Pattern A LAN Hub)
 if (-not $SkipLaunch -and (Test-Path $HubDir)) {
-    Write-Step "Starting Neural System Voice Click-to-Switch Hub ($HubUrl)"
+    Write-Step "Starting Neural System Voice Click-to-Switch Hub (${HubBindHost}:${Port})"
+    if ($LanHub) {
+        Write-Warning "Pattern A LAN Hub mode: binding to 0.0.0.0:$Port. Ensure Windows Firewall only allows Private LAN networks."
+    }
     if ($uvCmd) {
-        Start-Process -FilePath $uvCmd.Source -ArgumentList @("run", "--project", $HubDir, "neural-voice-hub", "--host", "127.0.0.1", "--port", "8765") -WindowStyle Minimized
+        Start-Process -FilePath $uvCmd.Source -ArgumentList @("run", "--project", $HubDir, "neural-voice-hub", "--host", $HubBindHost, "--port", "$Port") -WindowStyle Minimized
     } else {
-        Start-Process -FilePath $pythonCmd.Source -ArgumentList @("-m", "neural_voice_hub", "--host", "127.0.0.1", "--port", "8765") -WorkingDirectory $HubDir -WindowStyle Minimized
+        Start-Process -FilePath $pythonCmd.Source -ArgumentList @("-m", "neural_voice_hub", "--host", $HubBindHost, "--port", "$Port") -WorkingDirectory $HubDir -WindowStyle Minimized
     }
     Start-Sleep -Seconds 2
     Start-Process $HubUrl

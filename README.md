@@ -3,9 +3,9 @@
 **Local, privacy-first, human-like neural Text-to-Speech as your native default system voice across macOS, Windows, Android, and iPadOS — with one-click model & latency profile switching from ultra-fast 9 MB CPU voices to studio-grade expressiveness.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Catalog Schema](https://img.shields.io/badge/Catalog-18%20Curated%20Models-brightgreen.svg)](catalog/models.json)
-[![Benchmarks](https://img.shields.io/badge/Benchmarks-2025--2026%20TTS%20Guide-orange.svg)](docs/TTS_MODEL_BENCHMARKS_2026.md)
-[![Standalone macOS Edition](https://img.shields.io/badge/macOS%20Standalone-Swift%20%2B%20MLX%20v2.0-black.svg)](https://github.com/lrtscholar/neural-voice-macos)
+[![Catalog Schema](https://img.shields.io/badge/Catalog-26%20TTS%20%2B%2016%20STT%20Models-brightgreen.svg)](catalog/models.json)
+[![Benchmarks](https://img.shields.io/badge/Benchmarks-Dec%202026%20TTS%2FSTT%20Guide-orange.svg)](docs/TTS_MODEL_BENCHMARKS_2026.md)
+[![Standalone macOS Edition](https://img.shields.io/badge/macOS%20Standalone-Swift%20%2B%20MLX%20v2.1-black.svg)](https://github.com/lrtscholar/neural-voice-macos)
 
 > **Looking for the dedicated Apple Silicon macOS-only installation?**
 > Each OS benefits from a specialized native build for maximum efficiency. For Mac users who want a **100% native Swift + MLX Metal edition** with **zero Python, zero background localhost server, Menu Bar controls, 28-speaker Custom Voice Blender, live sandboxed `config.json` IPC, and a turnkey `.dmg` / installer**, use the standalone repository: **[`lrtscholar/neural-voice-macos`](https://github.com/lrtscholar/neural-voice-macos)**.
@@ -17,7 +17,8 @@
 Built-in OS voices sound robotic, while cloud TTS APIs require internet access, subscriptions, and send your private screen content to remote servers. **Neural System Voice** bridges modern 2025–2026 open-weight neural TTS models directly into each operating system's native accessibility & speech-synthesis layer:
 
 - **100% Local & Offline**: Runs on CPU (even older laptops & budget phones), Apple Silicon Metal/ANE, or desktop GPUs.
-- **Click-to-Switch Model Catalog (`catalog/models.json`)**: Switch instantly between **18 curated models** across 3 tiers (`ultra-fast-cpu`, `balanced`, `studio`) without restarting your OS.
+- **Click-to-Switch Model Catalog (`catalog/models.json`, Schema 2.0)**: Switch instantly between **26 curated TTS models + 16 STT/ASR models** across 3 tiers (`ultra-fast-cpu`, `balanced`, `studio`) with verified code-vs-weight license gates and **5-device hardware fleet budgets** (Mac M5 Max, RTX 5090 Mobile 24 GB, iPad Pro M5, Samsung Galaxy S25 Ultra, iPhone 12).
+- **5-Gate Hardware & Topology Advisor (`/api/advisor/evaluate`, `/api/advisor/topology`)**: Automatically enforces License Compliance → Usable App RAM/VRAM & Jetsam Ceilings → Architecture Fit → Streaming Latency → Pattern A (Local-Hub + Thin-Client), Pattern B (Tiered On-Device), and Pattern C (Unified Minimal Cross-Platform).
 - **Dual-Budget Streaming & Latency Profiles**: Pick **`ultra-low`** (120 ms target TTFA for VoiceOver/Narrator/TalkBack), **`balanced`** (220 ms target TTFA for daily reading), or **`studio`** (full-sentence cadence for audiobooks & articles).
 - **Zero-Click Audio Hygiene**: Automatic edge-silence trimming, raised-cosine seam crossfades, `tanh` soft-clipping, SSML/Markdown/URL normalization, and studio multi-voice embedding blending (e.g. `Kokoro Heart Natural = 0.72 * af_heart + 0.28 * af_bella`).
 
@@ -27,7 +28,7 @@ Built-in OS voices sound robotic, while cloud TTS APIs require internet access, 
 
 ```mermaid
 flowchart LR
-    CAT["catalog/models.json<br/>18 Models • 3 Tiers • 3 Latency Profiles"]
+    CAT["catalog/models.json<br/>26 TTS + 16 STT • 5 Devices • 3 Profiles"]
 
     subgraph HUB["Click-to-Switch Hub & CPU Engine (hub/)"]
         UI["Web UI (127.0.0.1:8765)<br/>Model Cards • Voice Blender • TTFA Benchmarks"]
@@ -59,22 +60,24 @@ flowchart LR
 
 ## 2025–2026 Model Comparison Summary
 
-See [`docs/TTS_MODEL_BENCHMARKS_2026.md`](docs/TTS_MODEL_BENCHMARKS_2026.md) for the full leaderboard synthesis and [`catalog/models.json`](catalog/models.json) for all 18 machine-readable model definitions.
+See [`docs/TTS_MODEL_BENCHMARKS_2026.md`](docs/TTS_MODEL_BENCHMARKS_2026.md) for the full leaderboard synthesis and [`catalog/models.json`](catalog/models.json) for all 26 TTS + 16 STT machine-readable model definitions.
 
 | Tier | Catalog ID | Model | Params | Disk | RAM | x86 CPU RTF | Apple Silicon RTF | Sample Rate | UTMOS (est.) | License |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Ultra-Fast CPU** | `paradee-8m-int8` | **Paradee-8M (INT8)** | 7.9M | 9 MB | 64 MB | **0.02** (~50× RT) | 0.01 | 24 kHz | ~4.05 | Apache-2.0 |
-| **Ultra-Fast CPU** | `kittentts-nano-int8` | **KittenTTS Nano (INT8)** | 15M | 24 MB | 110 MB | **0.13** (~8× RT) | 0.04 | 24 kHz | ~3.95 | Apache-2.0 |
-| **Ultra-Fast CPU** | `piper-vits-en-medium` | **Piper VITS (Medium)** | 20M | 63 MB | 140 MB | **0.08** (~12× RT) | 0.03 | 22.05 kHz | ~3.85 | GPL-3.0 / CC0-MIT |
-| **Ultra-Fast CPU** | `supertonic-3-onnx` | **Supertonic 3 (5-Step)** | 99M | 400 MB | 520 MB | **0.31** (~3.2× RT) | 0.08 | **44.1 kHz** | ~4.22 | OpenRAIL-M / MIT |
-| **Ultra-Fast CPU** | `kokoro-82m-onnx-int8` | **Kokoro-82M (INT8 ONNX)** | 82M | 142 MB | 320 MB | **0.34** (~2.9× RT) | 0.07 | 24 kHz | **~4.38** | Apache-2.0 |
-| **Balanced** | `kokoro-82m-mlx` | **Kokoro-82M (MLX Metal)** | 82M | 195 MB | 420 MB | — | **0.03–0.06** | 24 kHz | **~4.45** | Apache-2.0 |
-| **Balanced** | `kokoro-82m-onnx` | **Kokoro-82M (FP16/FP32)** | 82M | 192 MB | 480 MB | 0.51 | 0.09 | 24 kHz | **~4.45** | Apache-2.0 |
-| **Balanced** | `pocket-tts-100m` | **Kyutai Pocket TTS** | 100M | 220 MB | 450 MB | 0.42 | 0.16 | 24 kHz | ~4.30 | MIT |
-| **Balanced** | `neutts-air-q4` | **NeuTTS-Air (Q4 GGUF)** | 748M | 480 MB | 600 MB | 0.48 | 0.18 | 24 kHz | ~4.32 | Apache-2.0 |
-| **Studio** | `chatterbox-turbo-350m` | **Chatterbox-Turbo** | 350M | 720 MB | 2.4 GB | 1.65 | **0.15** | 24 kHz | ~4.48 | MIT |
-| **Studio** | `qwen3-tts-12hz-0.6b` | **Qwen3-TTS-12Hz (0.6B)** | 600M | 1.25 GB | 2.6 GB | 1.90 | **0.22** | 24 kHz | ~4.52 | Apache-2.0 |
-| **Studio** | `qwen3-tts-12hz-1.7b` | **Qwen3-TTS-12Hz (1.7B)** | 1.7B | 3.5 GB | 4.8 GB | 3.80 | 0.35 | 24 kHz | **~4.60** | Apache-2.0 |
+| **Ultra-Fast CPU** | `gradium-phonon-31m-en` | **Gradium Phonon 31M (EN)** | 31M | 65 MB | 140 MB | **0.12** (~7 ms TTFA) | **0.03** | 24 kHz | ~4.25 | Apache-2.0 *(40M = NC!)* |
+| **Ultra-Fast CPU** | `soprano-1.1-80m` | **Soprano-1.1-80M (AR LM)** | 80M | 160 MB | 400 MB | **0.05** (~20× RT) | 0.03 | **32 kHz** | ~4.30 | Apache-2.0 |
+| **Ultra-Fast CPU** | `paradee-8m-int8` | **Paradee-8M (INT8)** | 7.9M | 9 MB | 96 MB | **0.02** (~50× RT) | 0.01 | 24 kHz | ~4.05 | Apache-2.0 |
+| **Ultra-Fast CPU** | `supertonic-3-onnx` | **Supertonic 3 (31 langs)** | 99M | 123 MB | 350 MB | **0.25** (~4× RT) | 0.08 | **44.1 kHz** | ~4.22 | OpenRAIL-M / MIT |
+| **Ultra-Fast CPU** | `kokoro-82m-onnx-int8` | **Kokoro-82M (INT8 ONNX)** | 82M | 142 MB | 500 MB | **0.34** (~2.9× RT) | 0.07 | 24 kHz | **~4.38** | Apache-2.0 |
+| **Balanced** | `kokoro-82m-mlx` | **Kokoro-82M (MLX Metal)** | 82M | 195 MB | 650 MB | — | **0.03–0.06** | 24 kHz | **~4.45** | Apache-2.0 |
+| **Balanced** | `pocket-tts-100m` | **Kyutai Pocket TTS** | 100M | 220 MB | 450 MB | 0.35 | 0.16 | 24 kHz | ~4.30 | MIT / CC-BY-4.0 weights |
+| **Balanced** | `neutts-air-q4` | **NeuTTS-Air (Q4 GGUF)** | 748M | 480 MB | 1.0 GB | 0.48 | 0.18 | 24 kHz | ~4.32 | Apache-2.0 *(Air/2E)* |
+| **Studio** | `qwen3-tts-12hz-0.6b` | **Qwen3-TTS-12Hz (0.6B)** | 600M | 1.25 GB | 2.5 GB | 1.40 | **0.22** | 24 kHz | ~4.52 | Apache-2.0 |
+| **Studio** | `qwen3-tts-12hz-1.7b` | **Qwen3-TTS-12Hz (1.7B)** | 1.7B | 3.5 GB | 14 GB BF16 | 3.80 | 0.25 | 24 kHz | **~4.60** | Apache-2.0 |
+| **Studio** | `ming-3.0-tts-tiny` | **Ming-3.0-tts-tiny (MoE)** | 7.9B/1.3B | 10.5 GB | 19.5 GB BF16 | 5.00 | 0.28 | 24 kHz | **~4.64** | **MIT** |
+| **Studio** | `voxcpm2-2b` | **VoxCPM2 (48 kHz)** | 2.0B | 4.2 GB | 8.7 GB | 3.50 | 0.25 | **48 kHz** | ~4.58 | Apache-2.0 |
+| **Studio** | `moss-tts-8b-q8` | **MOSS-TTS v1.5 (8B Q8)** | 8.0B | 9.0 GB | 14.3 GB | 6.00 | 0.35 | 24 kHz | ~4.56 | Apache-2.0 |
+| **Studio** | `zonos3-small-4bit` | **ZONOS3-Small (4-bit MoE)** | 61B/3.9B | 42 GB | 49 GB (M5 128G) | — | 0.42 | **44.1 kHz** | **~4.68** | Apache-2.0 |
 
 ### Latency Profiles (`catalog/models.json`)
 
@@ -102,7 +105,7 @@ Open **[http://127.0.0.1:8765](http://127.0.0.1:8765)** to click-to-switch model
 
 ### 2. macOS (Apple Silicon — Native `AVSpeechSynthesisProviderAudioUnit`)
 
-> **Recommended for Mac-only users:** Install the dedicated, zero-Python standalone Swift + MLX edition **[`lrtscholar/neural-voice-macos`](https://github.com/lrtscholar/neural-voice-macos)** (v2.0: Menu Bar switcher, 9 system voices including live-tunable `Kokoro Custom`, 3 MLX GPU cache/latency profiles, offline sandbox, and `.dmg` packager):
+> **Recommended for Mac-only users:** Install the dedicated, zero-Python standalone Swift + MLX edition **[`lrtscholar/neural-voice-macos`](https://github.com/lrtscholar/neural-voice-macos)** (v2.1: Menu Bar switcher, 9 system voices including live-tunable `Kokoro Custom`, 3 MLX GPU cache/latency profiles, offline sandbox, and `.dmg` packager):
 > ```bash
 > git clone https://github.com/lrtscholar/neural-voice-macos.git && cd neural-voice-macos && ./install.sh
 > ```
@@ -162,8 +165,8 @@ Configure your Apple Team & App Group (`group.com.neuralsystemvoice.shared`) in 
 Large neural weights (`*.onnx`, `*.safetensors`, `*.npz`, `*.bin`, `*.gguf`) are strictly gitignored and never stored in this repository. Use the catalog helper to inspect or fetch models locally:
 
 ```bash
-# List all 18 curated models and resource budgets
-python3 scripts/download_catalog_models.py --list
+# List all 26 TTS + 16 STT models and 5-device resource budgets
+python3 scripts/download_catalog_models.py --list --device mac-m5-max --commercial-only --safe-only
 
 # Download Kokoro-82M INT8 ONNX into ./models/kokoro-82m-onnx-int8/
 python3 scripts/download_catalog_models.py --model kokoro-82m-onnx-int8
@@ -179,7 +182,7 @@ python3 scripts/download_catalog_models.py --model kokoro-82m-onnx-int8
 ```text
 neural-system-voice/
 ├── catalog/
-│   └── models.json               # Single source of truth: 18 models & 3 latency profiles
+│   └── models.json               # Single source of truth: Schema 2.0 (26 TTS + 16 STT, 5-device fleet)
 ├── docs/
 │   └── TTS_MODEL_BENCHMARKS_2026.md  # 2025–2026 TTS leaderboards, RTF/UTMOS tables & matrix
 ├── hub/                          # Cross-platform Click-to-Switch Web UI + OpenAI CPU API

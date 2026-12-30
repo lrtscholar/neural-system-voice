@@ -26,6 +26,8 @@ from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingRes
 from pydantic import BaseModel, Field
 
 from . import __version__
+from .advisor import EvaluationCriteria, evaluate_models, plan_fleet_topology
+from .audio_dsp import format_voice_blend
 from .backends import BackendRegistry, KokoroOnnxBackend
 from .catalog import ModelCatalog, load_catalog
 from .config import HubStateStore, default_cache_dir
@@ -74,10 +76,37 @@ class OpenAISpeechRequest(BaseModel):
     model: str = "kokoro-82m-onnx-int8"
     input: str = Field(..., min_length=1, max_length=16000)
     voice: str | None = None
+    secondary_voice: str | None = None
+    blend_ratio: float | None = Field(default=None, ge=0.0, le=1.0)
     response_format: Literal["wav", "pcm", "raw"] = "wav"
     speed: float | None = Field(default=None, ge=0.65, le=1.40)
     stream: bool = False
     profile: str | None = None
+
+
+class AdvisorEvaluateRequest(BaseModel):
+    device_id: str = "iphone-12"
+    modality: Literal["tts", "stt"] = "tts"
+    memory_gb: int | None = Field(default=None, ge=1, le=512)
+    use_case: Literal["commercial", "hosted-api", "internal", "personal"] = "commercial"
+    annual_revenue_usd: int | None = Field(default=None, ge=0)
+    workload_mode: Literal["daily-system", "live-agent", "offline-batch"] = "daily-system"
+    require_cloning: bool = False
+    require_multi_speaker: bool = False
+    require_diarization: bool = False
+    require_keyword_biasing: bool = False
+    require_background_safe: bool = False
+    prefer_non_llm: bool = False
+    include_retired: bool = False
+
+
+class AdvisorTopologyRequest(BaseModel):
+    use_case: Literal["commercial", "hosted-api", "internal", "personal"] = "commercial"
+    annual_revenue_usd: int | None = Field(default=None, ge=0)
+    workload_mode: Literal["daily-system", "live-agent", "offline-batch"] = "daily-system"
+    mac_memory_gb: int = Field(default=64, ge=36, le=128)
+    ipad_memory_gb: int = Field(default=12, ge=8, le=16)
+    s25_memory_gb: int = Field(default=12, ge=8, le=16)
 
 
 def _static_dir() -> Path:
@@ -121,12 +150,13 @@ def _os_install_guide(target_os: str, base_url: str, model_id: str, voice_spec: 
         }
     if "ipad" in os_key or "ios" in os_key:
         return {
-            "platform": "ipados",
+            "platform": "ios" if "ios" in os_key and "ipad" not in os_key else "ipados",
             "title": "iPadOS / iOS Spoken Content Audio Unit (`platforms/ipados`)",
-            "command": "cd platforms/ipados && xcodegen generate && open NeuralVoiceiPadOS.xcodeproj",
+            "command": "cd platforms/ipados && xcodegen generate && open NeuralSystemVoicePad.xcodeproj",
             "steps": [
-                "Generate and deploy the iPadOS host app + SpeechProviderExtension via Xcode.",
+                "Generate and deploy the iPadOS/iOS host app + SpeechProviderExtension via Xcode (`com.apple.developer.kernel.increased-memory-limit` enabled for iPad Pro M5).",
                 "Open Settings -> Accessibility -> Spoken Content -> Voices -> English -> select Neural System Voice.",
+                f"On 4 GB iPhone 12, keep on-device fallback <=500 MB (e.g. `gradium-phonon-31m-en` or `kokoro-82m-onnx-int8`) and optionally point LAN Hub URL to `{base_url}` for studio models.",
             ],
         }
     return {
@@ -244,6 +274,8 @@ def create_app(
             "version": __version__,
             "catalog_source": catalog.source_path,
             "model_count": len(catalog.models),
+            "stt_model_count": len(catalog.stt_models),
+            "fleet_device_count": len(catalog.hardware_fleet),
             "profile_count": len(catalog.profiles),
             "active_model_id": store.selection.model_id,
             "active_profile_id": store.selection.profile_id,
@@ -279,6 +311,58 @@ def create_app(
             "active_profile_id": store.selection.profile_id,
             "profiles": profiles_out,
         }
+
+    @app.get("/api/stt-models")
+    def api_stt_models() -> dict[str, Any]:
+        return {
+            "catalog_source": catalog.source_path,
+            "count": len(catalog.stt_models),
+            "models": [m.to_dict() for m in catalog.stt_models.values()],
+        }
+
+    @app.get("/api/fleet")
+    def api_fleet() -> dict[str, Any]:
+        return {
+            "catalog_source": catalog.source_path,
+            "count": len(catalog.hardware_fleet),
+            "devices": [d.to_dict() for d in catalog.hardware_fleet.values()],
+        }
+
+    @app.post("/api/advisor/evaluate")
+    def api_advisor_evaluate(req: AdvisorEvaluateRequest) -> dict[str, Any]:
+        try:
+            return evaluate_models(
+                catalog,
+                EvaluationCriteria(
+                    device_id=req.device_id,
+                    modality=req.modality,
+                    memory_gb=req.memory_gb,
+                    use_case=req.use_case,
+                    annual_revenue_usd=req.annual_revenue_usd,
+                    workload_mode=req.workload_mode,
+                    require_cloning=req.require_cloning,
+                    require_multi_speaker=req.require_multi_speaker,
+                    require_diarization=req.require_diarization,
+                    require_keyword_biasing=req.require_keyword_biasing,
+                    require_background_safe=req.require_background_safe,
+                    prefer_non_llm=req.prefer_non_llm,
+                    include_retired=req.include_retired,
+                ),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/advisor/topology")
+    def api_advisor_topology(req: AdvisorTopologyRequest) -> dict[str, Any]:
+        return plan_fleet_topology(
+            catalog,
+            use_case=req.use_case,
+            annual_revenue_usd=req.annual_revenue_usd,
+            workload_mode=req.workload_mode,
+            mac_memory_gb=req.mac_memory_gb,
+            ipad_memory_gb=req.ipad_memory_gb,
+            s25_memory_gb=req.s25_memory_gb,
+        )
 
     @app.get("/api/state")
     def api_state() -> dict[str, Any]:
@@ -434,7 +518,22 @@ def create_app(
 
         profile_id = req.profile or store.selection.profile_id
         profile = catalog.get_profile(profile_id) or store.active_profile()
-        voice_spec = req.voice or store.selection.voice_spec
+        if req.voice:
+            if (
+                req.secondary_voice
+                and req.secondary_voice.strip()
+                and "*" not in req.voice
+                and "+" not in req.voice
+            ):
+                # Mobile clients pass blend_ratio as primary weight (e.g. 0.72);
+                # format_voice_blend expects secondary weight (e.g. 0.28).
+                primary_ratio = req.blend_ratio if req.blend_ratio is not None else 0.72
+                secondary_weight = max(0.0, min(1.0, 1.0 - float(primary_ratio)))
+                voice_spec = format_voice_blend(req.voice, req.secondary_voice, secondary_weight)
+            else:
+                voice_spec = req.voice
+        else:
+            voice_spec = store.selection.voice_spec
         speed = req.speed if req.speed is not None else store.selection.speed
         budget = (
             store.selection.chunk_budget(profile)
@@ -442,7 +541,8 @@ def create_app(
             else profile.to_chunk_budget()
         )
 
-        media_type = "audio/wav" if req.response_format == "wav" else "audio/L16; rate=24000; channels=1"
+        stream_sr = int(model.sample_rate_hz or 24000)
+        media_type = "audio/wav" if req.response_format == "wav" else f"audio/L16; rate={stream_sr}; channels=1"
 
         if req.stream:
             stream_iter = engine.stream_pcm_chunks(
@@ -461,6 +561,7 @@ def create_app(
                     "X-Model-Id": model.id,
                     "X-Profile-Id": profile.id,
                     "X-Voice-Spec": voice_spec,
+                    "X-Sample-Rate": str(stream_sr),
                 },
             )
 

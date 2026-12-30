@@ -362,6 +362,43 @@
     .tier-ultra-fast-cpu { background: rgba(52, 211, 153, 0.18); color: var(--accent-2); }
     .tier-balanced { background: rgba(96, 165, 250, 0.20); color: var(--accent); }
     .tier-studio { background: rgba(192, 132, 252, 0.20); color: #c084fc; }
+    .lic-badge {
+      font-size: 0.67rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    .lic-ok { color: var(--accent-2); border-color: rgba(52, 211, 153, 0.4); }
+    .lic-warn { color: var(--warn); border-color: rgba(251, 191, 36, 0.45); }
+    .lic-bad { color: var(--danger); border-color: rgba(248, 113, 113, 0.5); }
+    .advisor-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .advisor-results {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 12px;
+    }
+    @media (max-width: 860px) {
+      .advisor-results { grid-template-columns: 1fr; }
+    }
+    .advisor-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.82rem;
+    }
+    .advisor-card ul {
+      margin: 6px 0 0;
+      padding-left: 18px;
+      color: var(--muted);
+    }
     .model-desc {
       font-size: 0.79rem;
       color: var(--muted);
@@ -626,9 +663,60 @@
           <button class="tier-tab" data-tier="ultra-fast-cpu" type="button">Ultra-Fast CPU</button>
           <button class="tier-tab" data-tier="balanced" type="button">Balanced</button>
           <button class="tier-tab" data-tier="studio" type="button">Studio</button>
+          <button class="tier-tab" id="commOnlyTab" type="button">Commercial-Safe Only</button>
         </div>
       </div>
       <div class="model-grid" id="modelGrid"></div>
+    </section>
+
+    <!-- 5-Device Fleet & 5-Gate TTS/STT Hardware Advisor -->
+    <section class="panel bench-section">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">5-Device Fleet &amp; 5-Gate Hardware Advisor (TTS &amp; STT)</h2>
+          <div class="panel-sub">Evaluates License → Hard Usable RAM/VRAM (Jetsam) → Architecture → Streaming Latency → Pattern A/B/C Topology</div>
+        </div>
+        <div class="play-bar">
+          <button id="runAdvisorBtn" class="btn primary" type="button">Evaluate Device</button>
+          <button id="runTopologyBtn" class="btn" type="button">Plan Pattern A / B / C</button>
+        </div>
+      </div>
+      <div class="advisor-grid">
+        <label class="field">
+          Target Device
+          <select id="advDevice"></select>
+        </label>
+        <label class="field">
+          Memory Tier (GB)
+          <select id="advMemory"></select>
+        </label>
+        <label class="field">
+          Modality
+          <select id="advModality">
+            <option value="tts">Text-to-Speech (TTS)</option>
+            <option value="stt">Speech-to-Text (STT / ASR)</option>
+          </select>
+        </label>
+        <label class="field">
+          Use Case (Gate 1)
+          <select id="advUseCase">
+            <option value="commercial">Commercial Product</option>
+            <option value="hosted-api">Hosted API Resale</option>
+            <option value="internal">Internal Team</option>
+            <option value="personal">Personal / Local</option>
+          </select>
+        </label>
+        <label class="field">
+          Workload Mode (Gate 4)
+          <select id="advWorkload">
+            <option value="daily-system">Daily System Voice / Dictation</option>
+            <option value="live-agent">Live Voice Agent (Streaming)</option>
+            <option value="offline-batch">Offline Batch / Long-Form</option>
+          </select>
+        </label>
+      </div>
+      <div id="advisorSummary" class="panel-sub">Select a fleet device and click Evaluate Device to inspect gate-verified TTS/STT recommendations.</div>
+      <div class="advisor-results" id="advisorResults"></div>
     </section>
 
     <!-- Live CPU Benchmark Charts -->
@@ -663,12 +751,23 @@
     const state = {
       models: [],
       profiles: [],
+      fleet: [],
       current: null,
       tierFilter: "all",
+      commercialOnly: false,
       benchmarks: [],
     };
 
     const $ = (id) => document.getElementById(id);
+
+    function esc(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
 
     function showToast(msg) {
       const el = $("toast");
@@ -699,8 +798,8 @@
         btn.type = "button";
         btn.className = "pill" + (active ? " active" : "");
         btn.innerHTML = `
-          <div class="pill-name">${p.name}</div>
-          <div class="pill-meta">Chunk1: ${p.first_chunk_chars}c · Max: ${p.max_chunk_chars}c · Target: ${p.target_ttfa_ms}ms</div>
+          <div class="pill-name">${esc(p.name)}</div>
+          <div class="pill-meta">Chunk1: ${esc(p.first_chunk_chars)}c · Max: ${esc(p.max_chunk_chars)}c · Target: ${esc(p.target_ttfa_ms)}ms</div>
         `;
         btn.onclick = () => selectUpdate({ profile_id: p.id, reset_overrides: true });
         container.appendChild(btn);
@@ -710,9 +809,11 @@
     function renderModels() {
       const grid = $("modelGrid");
       grid.innerHTML = "";
-      const filtered = state.models.filter(
-        (m) => state.tierFilter === "all" || m.tier === state.tierFilter
-      );
+      const filtered = state.models.filter((m) => {
+        if (state.tierFilter !== "all" && m.tier !== state.tierFilter) return false;
+        if (state.commercialOnly && (!m.commercial_safe || m.status === "retired")) return false;
+        return true;
+      });
       filtered.forEach((m) => {
         const isActive = state.current && state.current.selection.model_id === m.id;
         const card = document.createElement("div");
@@ -721,22 +822,30 @@
         const modeLabel = m.backend.ready
           ? "● ONNX CPU Ready"
           : (m.backend.runtime_installed ? "◐ Preview (Weights needed)" : "○ Preview Synth");
-        const utmos = m.utmos_est ? `<span class="stat-pill">UTMOS ${m.utmos_est}</span>` : "";
+        const utmos = m.utmos_est ? `<span class="stat-pill">UTMOS ${esc(m.utmos_est)}</span>` : "";
+        const peakRam = m.peak_ram_mb || m.ram_mb;
+        let licBadge = `<span class="lic-badge lic-ok">Commercial Safe</span>`;
+        if (m.status === "retired") {
+          licBadge = `<span class="lic-badge lic-bad">Retired</span>`;
+        } else if (!m.commercial_safe) {
+          licBadge = `<span class="lic-badge lic-warn">Restricted / NC</span>`;
+        }
         card.innerHTML = `
           <div class="model-top">
-            <div class="model-name">${m.name}</div>
-            <span class="tier-badge tier-${m.tier}">${tierLabel}</span>
+            <div class="model-name">${esc(m.name)}</div>
+            <span class="tier-badge tier-${esc(m.tier)}">${esc(tierLabel)}</span>
           </div>
-          <div class="model-desc">${m.description || m.architecture || ""}</div>
+          <div class="model-desc">${esc(m.description || m.architecture || "")}</div>
           <div class="model-stats">
-            <span class="stat-pill">${m.params_m}M params</span>
-            <span class="stat-pill">${m.disk_mb} MB</span>
-            <span class="stat-pill">CPU RTF ~${m.cpu_rtf_est}</span>
+            <span class="stat-pill">${esc(m.params_m)}M</span>
+            <span class="stat-pill">Peak ~${Math.round(peakRam)} MB</span>
+            <span class="stat-pill">${esc(m.architecture_category || "non-llm")}</span>
             ${utmos}
+            ${licBadge}
           </div>
           <div class="model-footer">
-            <span>${modeLabel}</span>
-            <span>${(m.sample_rate_hz / 1000).toFixed(1)} kHz · ${m.license.split(" ")[0]}</span>
+            <span>${esc(modeLabel)}</span>
+            <span>${(m.sample_rate_hz / 1000).toFixed(1)} kHz · ${esc(m.license.split(" ")[0])}</span>
           </div>
         `;
         card.onclick = () => selectUpdate({ model_id: m.id });
@@ -816,8 +925,8 @@
         tRow.className = "bar-item";
         tRow.innerHTML = `
           <div class="bar-head">
-            <span>${label}</span>
-            <strong>${b.ttfa_ms.toFixed(1)} ms (target ${b.target_ttfa_ms} ms)</strong>
+            <span>${esc(label)}</span>
+            <strong>${b.ttfa_ms.toFixed(1)} ms (target ${esc(b.target_ttfa_ms)} ms)</strong>
           </div>
           <div class="bar-track"><div class="bar-fill" style="width:${Math.max(4, (b.ttfa_ms / maxTtfa) * 100)}%"></div></div>
         `;
@@ -828,8 +937,8 @@
         const speedX = b.rtf > 0 ? (1 / b.rtf).toFixed(1) + "× RT" : "instant";
         rRow.innerHTML = `
           <div class="bar-head">
-            <span>${label} (${b.engine_mode})</span>
-            <strong>RTF ${b.rtf.toFixed(4)} (${speedX})</strong>
+            <span>${esc(label)} (${esc(b.engine_mode)})</span>
+            <strong>RTF ${b.rtf.toFixed(4)} (${esc(speedX)})</strong>
           </div>
           <div class="bar-track"><div class="bar-fill rtf" style="width:${Math.max(4, (b.rtf / maxRtf) * 100)}%"></div></div>
         `;
@@ -942,10 +1051,10 @@
         const g = data.os_guide;
         box.style.display = "block";
         box.innerHTML = `
-          <strong>${g.title}</strong>
-          <code>${g.command}</code>
+          <strong>${esc(g.title)}</strong>
+          <code>${esc(g.command)}</code>
           <ol style="margin:6px 0 10px;padding-left:18px;">
-            ${g.steps.map((s) => `<li>${s}</li>`).join("")}
+            ${g.steps.map((s) => `<li>${esc(s)}</li>`).join("")}
           </ol>
           <div class="play-bar">
             <button id="dlWeightsBtn" class="btn primary" type="button">⬇ Download Kokoro ONNX Weights (~140 MB)</button>
@@ -973,25 +1082,151 @@
       }
     }
 
+    function syncAdvisorMemoryOptions() {
+      const devId = $("advDevice").value;
+      const dev = state.fleet.find((d) => d.id === devId);
+      const memSel = $("advMemory");
+      memSel.innerHTML = "";
+      if (!dev) return;
+      const tiers = (dev.memory_tiers_gb && dev.memory_tiers_gb.length) ? dev.memory_tiers_gb : [dev.default_memory_gb];
+      tiers.forEach((gb) => {
+        const opt = document.createElement("option");
+        opt.value = String(gb);
+        opt.textContent = `${gb} GB`;
+        if (gb === dev.default_memory_gb) opt.selected = true;
+        memSel.appendChild(opt);
+      });
+    }
+
+    async function runAdvisor() {
+      try {
+        const memVal = parseInt($("advMemory").value, 10);
+        const res = await api("/api/advisor/evaluate", {
+          method: "POST",
+          body: JSON.stringify({
+            device_id: $("advDevice").value,
+            memory_gb: Number.isFinite(memVal) ? memVal : null,
+            modality: $("advModality").value,
+            use_case: $("advUseCase").value,
+            workload_mode: $("advWorkload").value,
+          }),
+        });
+        const data = await res.json();
+        const b = data.memory_budgets_mb;
+        $("advisorSummary").textContent =
+          `${data.device.name} (${data.effective_memory_gb} GB) · Usable Safe Budget: ${b.safe_ram_mb} MB / Hard Ceiling: ${b.hard_ram_mb} MB · ` +
+          `${data.smooth.length} smooth, ${data.borderline.length} borderline, ${data.incompatible.length} blocked`;
+        const box = $("advisorResults");
+        const topSmooth = data.smooth.slice(0, 5).map(
+          (c) => `<li><strong>${esc(c.model_name)}</strong> (${Math.round(c.peak_ram_mb)} MB · ${esc(c.architecture_category)} · ${esc(c.recommended_runtimes.slice(0, 2).join(", "))})</li>`
+        ).join("") || "<li>No smooth candidates for these constraints (consider Pattern A LAN Hub).</li>";
+        const borderlineItems = data.borderline.slice(0, 3).map(
+          (c) => `<li><em>Borderline:</em> <strong>${esc(c.model_id)}</strong> (${Math.round(c.peak_ram_mb)} MB) — ${esc((c.warnings || [])[0] || "Tight headroom")}</li>`
+        ).join("");
+        const caveats = data.device.caveats.map((c) => `<li>${esc(c)}</li>`).join("");
+        box.innerHTML = `
+          <div class="advisor-card">
+            <strong>Top Gate-Verified Picks (${esc(data.criteria.modality.toUpperCase())})</strong>
+            <ul>${topSmooth}${borderlineItems}</ul>
+          </div>
+          <div class="advisor-card">
+            <strong>Hardware &amp; Runtime Guardrails</strong>
+            <ul>${caveats}</ul>
+          </div>
+        `;
+      } catch (e) {
+        showToast("Advisor error: " + e.message);
+      }
+    }
+
+    async function runTopology() {
+      try {
+        const selectedDev = $("advDevice").value;
+        const selectedMem = parseInt($("advMemory").value, 10);
+        const body = {
+          use_case: $("advUseCase").value,
+          workload_mode: $("advWorkload").value,
+        };
+        if (selectedDev === "mac-m5-max" && Number.isFinite(selectedMem)) body.mac_memory_gb = selectedMem;
+        if (selectedDev === "ipad-pro-m5" && Number.isFinite(selectedMem)) body.ipad_memory_gb = selectedMem;
+        if (selectedDev === "galaxy-s25-ultra" && Number.isFinite(selectedMem)) body.s25_memory_gb = selectedMem;
+
+        const res = await api("/api/advisor/topology", {
+          method: "POST",
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        const pa = data.patterns.pattern_a_local_hub;
+        const pb = data.patterns.pattern_b_tiered_on_device;
+        const pc = data.patterns.pattern_c_unified_minimal;
+        const macHost = (pa.hub_hosts_detail || {})["mac-m5-max"] || {};
+        const gpuHost = (pa.hub_hosts_detail || {})["laptop-rtx5090-mobile"] || {};
+        const pbRows = Object.values(pb.devices || {}).map(
+          (d) => `<li><strong>${esc(d.device_name)} (${esc(d.memory_gb)} GB):</strong> TTS ${esc(d.tts ? d.tts.model_id : "—")} · STT ${esc(d.stt ? d.stt.model_id : "—")}</li>`
+        ).join("");
+        $("advisorSummary").textContent = `Multi-Device Fleet Topology (${data.use_case} · ${data.workload_mode})`;
+        $("advisorResults").innerHTML = `
+          <div class="advisor-card">
+            <strong>${esc(pa.name)}</strong>
+            <ul>
+              <li><strong>Mac M5 Max Hub:</strong> ${esc(macHost.tts ? macHost.tts.model_name : (pa.hub_tts ? pa.hub_tts.model_name : "—"))} / ${esc(macHost.stt ? macHost.stt.model_name : (pa.hub_stt ? pa.hub_stt.model_name : "—"))}</li>
+              <li><strong>RTX 5090 Mobile Hub:</strong> ${esc(gpuHost.tts ? gpuHost.tts.model_name : "—")} / ${esc(gpuHost.stt ? gpuHost.stt.model_name : "—")}</li>
+              <li><strong>iPhone 12 Offline Fallback:</strong> ${esc(pa.mobile_offline_fallback_tts ? pa.mobile_offline_fallback_tts.model_id : "—")} + ${esc(pa.mobile_offline_fallback_stt ? pa.mobile_offline_fallback_stt.model_id : "—")}</li>
+            </ul>
+          </div>
+          <div class="advisor-card">
+            <strong>${esc(pb.name)}</strong>
+            <ul>${pbRows}</ul>
+          </div>
+          <div class="advisor-card" style="grid-column: 1 / -1;">
+            <strong>${esc(pc.name)}</strong>
+            <ul>
+              <li><strong>Shared Runtime:</strong> ${esc(pc.shared_runtime)}</li>
+              <li><strong>All-5-Device TTS:</strong> ${esc(pc.tts_candidates.map((c) => c.model_id).join(", ") || "—")}</li>
+              <li><strong>All-5-Device STT:</strong> ${esc(pc.stt_candidates.map((c) => c.model_id).join(", ") || "—")}</li>
+            </ul>
+          </div>
+        `;
+      } catch (e) {
+        showToast("Topology error: " + e.message);
+      }
+    }
+
     async function loadAll() {
-      const [healthRes, modelsRes, profilesRes, stateRes] = await Promise.all([
+      const [healthRes, modelsRes, profilesRes, stateRes, fleetRes] = await Promise.all([
         api("/api/health"),
         api("/api/models"),
         api("/api/profiles"),
         api("/api/state"),
+        api("/api/fleet"),
       ]);
       const health = await healthRes.json();
       const modelsData = await modelsRes.json();
       const profilesData = await profilesRes.json();
+      const fleetData = await fleetRes.json();
       state.current = await stateRes.json();
       state.models = modelsData.models;
       state.profiles = profilesData.profiles;
+      state.fleet = fleetData.devices || [];
+
+      const advSel = $("advDevice");
+      advSel.innerHTML = "";
+      state.fleet.forEach((d) => {
+        const opt = document.createElement("option");
+        opt.value = d.id;
+        opt.textContent = d.name;
+        advSel.appendChild(opt);
+      });
+      syncAdvisorMemoryOptions();
 
       $("hostBadge").textContent = `${health.host.os} ${health.host.arch} · ${health.host.cpu_count} CPUs`;
-      $("catalogMeta").textContent = `${state.models.length} curated models · source: ${modelsData.catalog_source.split("/").slice(-2).join("/")}`;
+      $("catalogMeta").textContent = `${state.models.length} TTS + ${health.stt_model_count || 0} STT models · ${state.fleet.length} fleet devices`;
       renderProfiles();
       renderModels();
       syncVoiceControls();
+      if (state.fleet.length) {
+        runAdvisor();
+      }
     }
 
     // Event bindings
@@ -1045,14 +1280,26 @@
       };
     });
 
-    document.querySelectorAll(".tier-tab").forEach((tab) => {
+    document.querySelectorAll(".tier-tab[data-tier]").forEach((tab) => {
       tab.onclick = () => {
-        document.querySelectorAll(".tier-tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll(".tier-tab[data-tier]").forEach((t) => t.classList.remove("active"));
         tab.classList.add("active");
         state.tierFilter = tab.dataset.tier;
         renderModels();
       };
     });
+    $("commOnlyTab").onclick = () => {
+      state.commercialOnly = !state.commercialOnly;
+      $("commOnlyTab").classList.toggle("active", state.commercialOnly);
+      renderModels();
+    };
+    $("advDevice").onchange = () => {
+      syncAdvisorMemoryOptions();
+      runAdvisor();
+    };
+    $("advMemory").onchange = runAdvisor;
+    $("runAdvisorBtn").onclick = runAdvisor;
+    $("runTopologyBtn").onclick = runTopology;
 
     $("applyOvBtn").onclick = () => {
       selectUpdate({

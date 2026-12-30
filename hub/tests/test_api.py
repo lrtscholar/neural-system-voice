@@ -186,3 +186,136 @@ def test_install_default_and_v1_models(client: TestClient) -> None:
     assert v1_models.status_code == 200
     assert v1_models.json()["object"] == "list"
     assert len(v1_models.json()["data"]) >= 6
+
+
+def test_fleet_stt_and_advisor_endpoints(client: TestClient) -> None:
+    fleet = client.get("/api/fleet")
+    assert fleet.status_code == 200
+    fleet_data = fleet.json()
+    assert fleet_data["count"] == 5
+    device_ids = {d["id"] for d in fleet_data["devices"]}
+    assert device_ids == {
+        "mac-m5-max",
+        "laptop-rtx5090-mobile",
+        "ipad-pro-m5",
+        "galaxy-s25-ultra",
+        "iphone-12",
+    }
+
+    stt = client.get("/api/stt-models")
+    assert stt.status_code == 200
+    assert stt.json()["count"] >= 10
+
+    eval_res = client.post(
+        "/api/advisor/evaluate",
+        json={
+            "device_id": "iphone-12",
+            "modality": "tts",
+            "use_case": "commercial",
+            "workload_mode": "live-agent",
+        },
+    )
+    assert eval_res.status_code == 200
+    eval_data = eval_res.json()
+    assert eval_data["recommended"] is not None
+    assert eval_data["recommended"]["peak_ram_mb"] <= 512
+
+    bad_eval = client.post("/api/advisor/evaluate", json={"device_id": "unknown-phone"})
+    assert bad_eval.status_code == 400
+
+    topo = client.post(
+        "/api/advisor/topology",
+        json={"use_case": "commercial", "workload_mode": "daily-system", "mac_memory_gb": 128},
+    )
+    assert topo.status_code == 200
+    assert "pattern_a_local_hub" in topo.json()["patterns"]
+
+
+def test_openai_speech_mobile_secondary_voice_blend_and_windows_bridge_payload(client: TestClient) -> None:
+    # Mobile clients (iPadOS / Android) may send voice + secondary_voice + blend_ratio
+    res = client.post(
+        "/v1/audio/speech",
+        json={
+            "model": "kokoro-82m-onnx-int8",
+            "input": "Testing mobile LAN Hub voice blend compatibility.",
+            "voice": "af_heart",
+            "secondary_voice": "af_bella",
+            "blend_ratio": 0.72,
+            "response_format": "wav",
+        },
+    )
+    assert res.status_code == 200
+    assert res.headers["X-Voice-Spec"] == "af_heart*0.72+af_bella*0.28"
+
+    # Verify real windows_bridge.sync_hub_selection payload works end-to-end against Hub /api/select
+    import importlib.util
+    import json
+    from unittest.mock import patch
+
+    bridge_path = (
+        Path(__file__).resolve().parents[2]
+        / "platforms"
+        / "windows"
+        / "sapi5_bridge"
+        / "windows_bridge.py"
+    )
+    spec = importlib.util.spec_from_file_location("windows_bridge", bridge_path)
+    assert spec is not None and spec.loader is not None
+    bridge_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(bridge_mod)
+
+    captured: dict[str, bytes] = {}
+
+    class _DummyResp:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def _fake_urlopen(req, timeout=2.0):
+        captured["body"] = req.data
+        return _DummyResp()
+
+    with patch.object(bridge_mod.urllib.request, "urlopen", side_effect=_fake_urlopen):
+        ok = bridge_mod.sync_hub_selection(
+            {
+                "hubUrl": "http://127.0.0.1:8765",
+                "activeModelId": "kokoro-82m-onnx-int8",
+                "latencyProfile": "ultra-low",
+                "primaryVoice": "af_heart",
+                "secondaryVoice": "af_bella",
+                "blendRatio": 0.72,
+                "speakingRate": 1.05,
+            }
+        )
+    assert ok is True
+    sent_payload = json.loads(captured["body"].decode("utf-8"))
+    win_res = client.post("/api/select", json=sent_payload)
+    assert win_res.status_code == 200
+    sel = win_res.json()["selection"]
+    assert sel["profile_id"] == "ultra-low"
+    assert sel["voice_spec"] == "af_heart*0.72+af_bella*0.28"
+
+
+def test_streaming_pcm_uses_model_sample_rate_header(client: TestClient) -> None:
+    for model_id, expected_sr in (
+        ("soprano-1.1-80m", 32000),
+        ("supertonic-3-onnx", 44100),
+        ("voxcpm2-2b", 48000),
+        ("piper-vits-en-medium", 22050),
+    ):
+        res = client.post(
+            "/v1/audio/speech",
+            json={
+                "model": model_id,
+                "input": "Testing streaming sample rate header.",
+                "response_format": "pcm",
+                "stream": True,
+            },
+        )
+        assert res.status_code == 200
+        assert res.headers["content-type"] == f"audio/L16; rate={expected_sr}; channels=1"
+        assert res.headers["X-Sample-Rate"] == str(expected_sr)

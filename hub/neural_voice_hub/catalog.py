@@ -1,7 +1,8 @@
 """Catalog loader for `catalog/models.json` with resilient schema adaptation.
 
 Loads the shared repository model catalog (`../catalog/models.json` relative to
-`hub/`) so macOS, Windows, Android, iPadOS, and the Hub all agree on model IDs,
+`hub/`) so macOS, Windows, Android, iPadOS, iOS, and the Hub all agree on TTS
+and STT model IDs, license compliance gates, 5-device hardware fleet budgets,
 resource tiers, latency profiles, and voice presets. Falls back to an embedded
 curated catalog if `catalog/models.json` is not yet present on disk.
 """
@@ -61,6 +62,60 @@ class LatencyProfile:
 
 
 @dataclass(frozen=True)
+class DeviceProfile:
+    """Target hardware device profile with usable app memory / Jetsam limits."""
+
+    id: str
+    name: str
+    platform: str
+    silicon: str
+    memory_tiers_gb: list[int] = field(default_factory=lambda: [16])
+    default_memory_gb: int = 16
+    bandwidth_gb_s: float = 100.0
+    usable_memory_ratio: float = 0.70
+    safe_ram_mb: int = 8192
+    hard_ram_mb: int = 10240
+    prefer_ram_mb: int = 4096
+    max_audio_llm_params_m: float = 8000.0
+    supports_background_metal: bool = False
+    can_host_lan_hub: bool = False
+    primary_runtimes: list[str] = field(default_factory=list)
+    caveats: list[str] = field(default_factory=list)
+
+    def effective_budgets(self, memory_gb: int | None = None) -> tuple[int, int, int]:
+        """Return (prefer_ram_mb, safe_ram_mb, hard_ram_mb) for a chosen RAM tier."""
+        if memory_gb is None or memory_gb == self.default_memory_gb:
+            return (self.prefer_ram_mb, self.safe_ram_mb, self.hard_ram_mb)
+
+        mem = max(1, int(memory_gb))
+        if self.id == "mac-m5-max":
+            total_mb = mem * 1024
+            return (int(total_mb * 0.50), int(total_mb * 0.70), int(total_mb * 0.88))
+        if self.id == "ipad-pro-m5":
+            if mem >= 16:
+                return (5120, 11776, 12288)
+            return (4096, 8704, 9216)
+        if self.id == "galaxy-s25-ultra":
+            if mem >= 16:
+                return (4608, 9216, 12288)
+            return (3500, 6144, 8192)
+        if self.id == "laptop-rtx5090-mobile":
+            return (16384, 20480, 21504)
+        if self.id == "iphone-12":
+            return (512, 1536, 1843)
+
+        scale = mem / float(max(self.default_memory_gb, 1))
+        return (
+            int(self.prefer_ram_mb * scale),
+            int(self.safe_ram_mb * scale),
+            int(self.hard_ram_mb * scale),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
 class ModelSpec:
     """Curated neural TTS model metadata from `catalog/models.json`."""
 
@@ -81,13 +136,73 @@ class ModelSpec:
     recommended_profile: str = "balanced"
     description: str = ""
     architecture: str = ""
+    architecture_category: str = "non-llm"  # "non-llm" | "hybrid-ar-flow" | "speech-llm" | "omni-llm"
+    status: str = "active"  # "active" | "retired"
+    streaming_mode: str = "chunked-streaming"  # "causal-streaming" | "chunked-streaming" | "batch"
+    peak_ram_mb: float = 0.0
+    ttfa_ms_est: float | None = None
+    code_license: str = ""
+    weight_license: str = ""
+    commercial_safe: bool = True
+    license_caveats: str = ""
+    revenue_cap_usd: int | None = None
+    forbids_hosted_api: bool = False
     languages: list[str] = field(default_factory=lambda: ["en"])
     supports_voice_cloning: bool = False
     supports_voice_blending: bool = False
+    supports_multi_speaker: bool = False
     utmos_est: float | None = None
     wer_pct_est: float | None = None
     backend_family: str = "kokoro-onnx"
     extra: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def worst_case_ram_mb(self) -> float:
+        return self.peak_ram_mb if self.peak_ram_mb > 0 else self.ram_mb
+
+    def to_dict(self) -> dict[str, Any]:
+        data = asdict(self)
+        if not data["extra"]:
+            data.pop("extra", None)
+        return data
+
+
+@dataclass(frozen=True)
+class STTModelSpec:
+    """Curated neural STT / ASR model metadata from `catalog/models.json`."""
+
+    id: str
+    name: str
+    tier: str
+    params_m: float
+    disk_mb: float
+    ram_mb: float
+    peak_ram_mb: float
+    license: str
+    wer_pct_est: float | None = None
+    latency_ms_est: float | None = None
+    architecture_category: str = "non-llm"
+    status: str = "active"
+    streaming_mode: str = "batch"
+    code_license: str = ""
+    weight_license: str = ""
+    commercial_safe: bool = True
+    license_caveats: str = ""
+    revenue_cap_usd: int | None = None
+    forbids_hosted_api: bool = False
+    runtimes: list[str] = field(default_factory=list)
+    platforms: list[str] = field(default_factory=list)
+    languages: list[str] = field(default_factory=lambda: ["en"])
+    supports_diarization: bool = False
+    supports_keyword_biasing: bool = False
+    supports_translation: bool = False
+    download_sources: dict[str, Any] = field(default_factory=dict)
+    description: str = ""
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def worst_case_ram_mb(self) -> float:
+        return self.peak_ram_mb if self.peak_ram_mb > 0 else self.ram_mb
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
@@ -98,14 +213,16 @@ class ModelSpec:
 
 @dataclass
 class ModelCatalog:
-    """Parsed catalog of latency profiles and TTS models."""
+    """Parsed catalog of latency profiles, TTS models, STT models, and hardware fleet."""
 
     source_path: str
     profiles: dict[str, LatencyProfile]
     models: dict[str, ModelSpec]
-    schema_version: str = "1.0"
+    schema_version: str = "2.0.0"
     default_model_by_platform: dict[str, str] = field(default_factory=dict)
     default_ultra_fast_by_platform: dict[str, str] = field(default_factory=dict)
+    stt_models: dict[str, STTModelSpec] = field(default_factory=dict)
+    hardware_fleet: dict[str, DeviceProfile] = field(default_factory=dict)
 
     def get_model(self, model_id: str) -> ModelSpec | None:
         if model_id in self.models:
@@ -118,6 +235,12 @@ class ModelCatalog:
         }
         mapped = alias_map.get(model_id.lower())
         return self.models.get(mapped) if mapped else None
+
+    def get_stt_model(self, model_id: str) -> STTModelSpec | None:
+        return self.stt_models.get(model_id)
+
+    def get_device(self, device_id: str) -> DeviceProfile | None:
+        return self.hardware_fleet.get(device_id)
 
     def get_profile(self, profile_id: str) -> LatencyProfile | None:
         return self.profiles.get(profile_id)
@@ -145,110 +268,195 @@ class ModelCatalog:
 
 
 DEFAULT_CATALOG_DATA: dict[str, Any] = {
-    "schema_version": "1.0",
+    "schema_version": "2.0.0",
+    "hardware_fleet": {
+        "mac-m5-max": {
+            "id": "mac-m5-max",
+            "name": "Mac with Apple M5 Max",
+            "platform": "macos",
+            "silicon": "Apple M5 Max",
+            "memory_tiers_gb": [36, 48, 64, 128],
+            "default_memory_gb": 64,
+            "bandwidth_gb_s": 614,
+            "usable_memory_ratio": 0.70,
+            "safe_ram_mb": 45875,
+            "hard_ram_mb": 58368,
+            "prefer_ram_mb": 32768,
+            "max_audio_llm_params_m": 65000,
+            "supports_background_metal": True,
+            "can_host_lan_hub": True,
+            "primary_runtimes": ["mlx", "mlx-audio", "mlx-audio-swift", "coreml", "fluidaudio-coreml", "whisper-cpp-coreml", "llama-cpp-cpu", "gguf-cpu", "xn-ptts", "sherpa-onnx", "onnx-cpu"],
+            "caveats": ["Only fleet device able to host BF16 24B-31B Audio-LLMs and 4-bit ZONOS3-Small (128 GB)."],
+        },
+        "laptop-rtx5090-mobile": {
+            "id": "laptop-rtx5090-mobile",
+            "name": "Laptop with NVIDIA RTX 5090 Mobile (24 GB)",
+            "platform": "windows",
+            "silicon": "Blackwell GB203 (sm_120)",
+            "memory_tiers_gb": [24],
+            "default_memory_gb": 24,
+            "bandwidth_gb_s": 896,
+            "usable_memory_ratio": 0.85,
+            "safe_ram_mb": 20480,
+            "hard_ram_mb": 21504,
+            "prefer_ram_mb": 16384,
+            "max_audio_llm_params_m": 35000,
+            "supports_background_metal": False,
+            "can_host_lan_hub": True,
+            "primary_runtimes": ["vllm", "vllm-omni", "sglang-omni", "pytorch-cuda", "onnx-cpu", "sherpa-onnx", "llama-cpp-cpu", "gguf-cpu", "xn-ptts", "faster-whisper"],
+            "caveats": ["24 GB GDDR7 (NOT 32 GB desktop); no native upstream FlashAttention-4 on sm_120."],
+        },
+        "ipad-pro-m5": {
+            "id": "ipad-pro-m5",
+            "name": "iPad Pro (Apple M5)",
+            "platform": "ipados",
+            "silicon": "Apple M5",
+            "memory_tiers_gb": [12, 16],
+            "default_memory_gb": 12,
+            "bandwidth_gb_s": 153.6,
+            "usable_memory_ratio": 0.72,
+            "safe_ram_mb": 8704,
+            "hard_ram_mb": 9216,
+            "prefer_ram_mb": 4096,
+            "max_audio_llm_params_m": 4500,
+            "supports_background_metal": False,
+            "can_host_lan_hub": False,
+            "primary_runtimes": ["mlx-audio-swift", "mlx", "fluidaudio-coreml", "sherpa-onnx", "onnx-cpu", "xn-ptts"],
+            "caveats": ["Requires increased-memory-limit entitlement + MLX.Memory.cacheLimit; Metal invalidates on lock screen."],
+        },
+        "galaxy-s25-ultra": {
+            "id": "galaxy-s25-ultra",
+            "name": "Samsung Galaxy S25 Ultra",
+            "platform": "android",
+            "silicon": "Snapdragon 8 Elite (SM8750)",
+            "memory_tiers_gb": [12, 16],
+            "default_memory_gb": 12,
+            "bandwidth_gb_s": 76.8,
+            "usable_memory_ratio": 0.50,
+            "safe_ram_mb": 6144,
+            "hard_ram_mb": 8192,
+            "prefer_ram_mb": 3500,
+            "max_audio_llm_params_m": 4000,
+            "supports_background_metal": False,
+            "can_host_lan_hub": False,
+            "primary_runtimes": ["sherpa-onnx", "onnx-cpu", "litert-qnn", "executorch", "xn-ptts"],
+            "caveats": ["QNN HTP NPU requires static fixed-shape .bin binaries + upstream VAD."],
+        },
+        "iphone-12": {
+            "id": "iphone-12",
+            "name": "iPhone 12 (Regular, 4 GB RAM)",
+            "platform": "ios",
+            "silicon": "Apple A14 Bionic",
+            "memory_tiers_gb": [4],
+            "default_memory_gb": 4,
+            "bandwidth_gb_s": 34.1,
+            "usable_memory_ratio": 0.38,
+            "safe_ram_mb": 1536,
+            "hard_ram_mb": 1843,
+            "prefer_ram_mb": 512,
+            "max_audio_llm_params_m": 100,
+            "supports_background_metal": False,
+            "can_host_lan_hub": False,
+            "primary_runtimes": ["sherpa-onnx", "onnx-cpu", "xn-ptts", "fluidaudio-coreml", "whisper-cpp-coreml"],
+            "caveats": ["Strict iOS Jetsam ~1.8-2.2 GB hard cap; no Audio-LLMs >100M; avoid Metal for lock-screen TTS."],
+        },
+    },
     "latency_profiles": {
         "ultra-low": {
             "name": "Ultra-Low Latency",
             "description": "Fastest time-to-first-audio for screen readers, slow CPUs, and interactive chat.",
-            "first_chunk_chars": 60,
-            "max_chunk_chars": 180,
-            "leading_silence_ms": 20,
-            "trailing_silence_ms": 140,
-            "target_ttfa_ms": 95,
+            "first_chunk_chars": 48,
+            "max_chunk_chars": 160,
+            "leading_silence_ms": 8,
+            "trailing_silence_ms": 20,
+            "target_ttfa_ms": 120,
         },
         "balanced": {
             "name": "Balanced (Recommended)",
             "description": "Snappy opening clause split with rich multi-sentence follow-on chunks for natural prosody.",
-            "first_chunk_chars": 95,
-            "max_chunk_chars": 320,
-            "leading_silence_ms": 35,
-            "trailing_silence_ms": 240,
-            "target_ttfa_ms": 160,
+            "first_chunk_chars": 90,
+            "max_chunk_chars": 240,
+            "leading_silence_ms": 15,
+            "trailing_silence_ms": 45,
+            "target_ttfa_ms": 220,
         },
         "studio": {
             "name": "Studio Prosody",
             "description": "Longer phrase context and breathing pauses for audiobooks, articles, and long-form narration.",
-            "first_chunk_chars": 160,
-            "max_chunk_chars": 460,
-            "leading_silence_ms": 45,
-            "trailing_silence_ms": 320,
-            "target_ttfa_ms": 320,
+            "first_chunk_chars": 180,
+            "max_chunk_chars": 420,
+            "leading_silence_ms": 30,
+            "trailing_silence_ms": 90,
+            "target_ttfa_ms": 500,
         },
     },
     "models": [
         {
-            "id": "piper-en-us-lessac-medium",
-            "name": "Piper VITS (Lessac Medium)",
+            "id": "gradium-phonon-31m-en",
+            "name": "Gradium Phonon 31M (EN)",
             "tier": "ultra-fast-cpu",
-            "params_m": 15.0,
-            "disk_mb": 63.0,
-            "ram_mb": 140.0,
-            "cpu_rtf_est": 0.06,
+            "architecture_category": "hybrid-ar-flow",
+            "streaming_mode": "causal-streaming",
+            "params_m": 31.0,
+            "disk_mb": 65.0,
+            "ram_mb": 85.0,
+            "peak_ram_mb": 140.0,
+            "cpu_rtf_est": 0.12,
             "apple_silicon_rtf_est": 0.03,
-            "license": "MIT",
+            "ttfa_ms_est": 7.0,
+            "license": "Apache-2.0",
+            "code_license": "Apache-2.0",
+            "weight_license": "Apache-2.0",
+            "commercial_safe": True,
+            "sample_rate_hz": 24000,
+            "runtimes": ["xn-ptts", "gguf-cpu", "mlx-audio-swift"],
+            "platforms": ["macos", "windows", "android", "ipados", "ios"],
+            "default_voices": ["default_en"],
+            "recommended_profile": "ultra-low",
+            "description": "Ultra-low-latency (~7 ms TTFA) hybrid AR+Flow model in ~85 MB RAM; iPhone 12 Jetsam-safe.",
+        },
+        {
+            "id": "piper-vits-en-medium",
+            "name": "Piper VITS (English Medium ONNX)",
+            "tier": "ultra-fast-cpu",
+            "architecture_category": "non-llm",
+            "streaming_mode": "chunked-streaming",
+            "params_m": 20.0,
+            "disk_mb": 75.0,
+            "ram_mb": 140.0,
+            "peak_ram_mb": 300.0,
+            "cpu_rtf_est": 0.08,
+            "apple_silicon_rtf_est": 0.03,
+            "license": "GPL-3.0-or-later",
+            "code_license": "GPL-3.0-or-later",
+            "weight_license": "Per-voice",
+            "commercial_safe": False,
             "sample_rate_hz": 22050,
             "runtimes": ["onnx-cpu", "sherpa-onnx"],
-            "platforms": ["macos", "windows", "linux", "android"],
+            "platforms": ["macos", "windows", "android", "ipados", "ios"],
             "default_voices": ["en_US-lessac-medium", "en_US-amy-medium", "en_GB-alba-medium"],
-            "download_sources": {
-                "huggingface": "rhasspy/piper-voices",
-            },
             "recommended_profile": "ultra-low",
-            "description": "Ultra-lightweight VITS ONNX model that runs >15x faster than real time even on older dual-core laptops and Raspberry Pi.",
-        },
-        {
-            "id": "kittentts-nano-0.1",
-            "name": "KittenTTS Nano 15M (ONNX CPU)",
-            "tier": "ultra-fast-cpu",
-            "params_m": 15.0,
-            "disk_mb": 25.0,
-            "ram_mb": 90.0,
-            "cpu_rtf_est": 0.08,
-            "apple_silicon_rtf_est": 0.04,
-            "license": "Apache-2.0",
-            "sample_rate_hz": 24000,
-            "runtimes": ["onnx-cpu"],
-            "platforms": ["macos", "windows", "linux", "android", "ipados"],
-            "default_voices": ["expr-voice-2-f", "expr-voice-2-m", "expr-voice-3-f", "expr-voice-3-m"],
-            "download_sources": {
-                "huggingface": "KittenML/kitten-tts-nano-0.1",
-            },
-            "recommended_profile": "ultra-low",
-            "description": "Tiny 15M-parameter StyleTTS-family ONNX model (<25 MB) designed specifically for instant CPU synthesis without a GPU.",
-        },
-        {
-            "id": "supertonic-onnx",
-            "name": "Supertonic TTS (ONNX CPU)",
-            "tier": "ultra-fast-cpu",
-            "params_m": 66.0,
-            "disk_mb": 140.0,
-            "ram_mb": 260.0,
-            "cpu_rtf_est": 0.07,
-            "apple_silicon_rtf_est": 0.02,
-            "license": "MIT",
-            "sample_rate_hz": 24000,
-            "runtimes": ["onnx-cpu", "webgpu"],
-            "platforms": ["macos", "windows", "linux", "android"],
-            "default_voices": ["M1", "M2", "F1", "F2"],
-            "download_sources": {
-                "huggingface": "Supertone/supertonic",
-            },
-            "recommended_profile": "ultra-low",
-            "description": "Flow-matching on-device ONNX TTS engineered for extreme CPU throughput and low latency.",
+            "description": "Ultra-lightweight VITS ONNX model for dual-core CPUs and edge devices.",
         },
         {
             "id": "kokoro-82m-onnx-int8",
             "name": "Kokoro-82M v1.0 (ONNX INT8 CPU)",
-            "tier": "balanced",
+            "tier": "ultra-fast-cpu",
+            "architecture_category": "non-llm",
+            "streaming_mode": "chunked-streaming",
             "params_m": 82.0,
-            "disk_mb": 92.0,
-            "ram_mb": 340.0,
-            "cpu_rtf_est": 0.19,
-            "apple_silicon_rtf_est": 0.09,
+            "disk_mb": 142.0,
+            "ram_mb": 320.0,
+            "peak_ram_mb": 500.0,
+            "cpu_rtf_est": 0.34,
+            "apple_silicon_rtf_est": 0.07,
             "license": "Apache-2.0",
+            "code_license": "Apache-2.0",
+            "weight_license": "Apache-2.0",
+            "commercial_safe": True,
             "sample_rate_hz": 24000,
-            "runtimes": ["onnx-cpu", "sherpa-onnx"],
-            "platforms": ["macos", "windows", "linux", "android", "ipados"],
+            "runtimes": ["onnx-cpu", "sherpa-onnx", "litert-qnn"],
+            "platforms": ["macos", "windows", "android", "ipados", "ios"],
             "default_voices": [
                 "af_heart",
                 "af_bella",
@@ -263,21 +471,27 @@ DEFAULT_CATALOG_DATA: dict[str, Any] = {
                 "voices_url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin",
             },
             "recommended_profile": "balanced",
-            "description": "Quantized INT8 Kokoro-82M with full multi-voice embedding blending (~92 MB). Best realism-to-CPU-speed ratio across Windows, Linux, and older Macs.",
+            "description": "Quantized INT8 Kokoro-82M with full multi-voice embedding blending (~300-500 MB RAM).",
         },
         {
             "id": "kokoro-82m-onnx",
-            "name": "Kokoro-82M v1.0 (ONNX FP32 / MLX)",
+            "name": "Kokoro-82M v1.0 (ONNX FP16/FP32)",
             "tier": "balanced",
+            "architecture_category": "non-llm",
+            "streaming_mode": "chunked-streaming",
             "params_m": 82.0,
-            "disk_mb": 310.0,
-            "ram_mb": 650.0,
-            "cpu_rtf_est": 0.34,
-            "apple_silicon_rtf_est": 0.07,
+            "disk_mb": 326.0,
+            "ram_mb": 480.0,
+            "peak_ram_mb": 720.0,
+            "cpu_rtf_est": 0.51,
+            "apple_silicon_rtf_est": 0.09,
             "license": "Apache-2.0",
+            "code_license": "Apache-2.0",
+            "weight_license": "Apache-2.0",
+            "commercial_safe": True,
             "sample_rate_hz": 24000,
             "runtimes": ["onnx-cpu", "mlx", "coreml"],
-            "platforms": ["macos", "windows", "linux", "ipados"],
+            "platforms": ["macos", "windows", "android", "ipados"],
             "default_voices": [
                 "af_heart",
                 "af_bella",
@@ -292,28 +506,31 @@ DEFAULT_CATALOG_DATA: dict[str, Any] = {
                 "voices_url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin",
             },
             "recommended_profile": "balanced",
-            "description": "Full-precision Kokoro-82M v1.0 supporting weighted studio voice blends (e.g., 72% af_heart + 28% af_bella) and natural 24 kHz prosody.",
+            "description": "Full-precision Kokoro-82M v1.0 supporting weighted studio voice blends.",
         },
+    ],
+    "stt_models": [
         {
-            "id": "chatterbox-turbo",
-            "name": "Chatterbox-Turbo (Expressive Studio)",
-            "tier": "studio",
-            "params_m": 350.0,
-            "disk_mb": 1400.0,
-            "ram_mb": 2200.0,
-            "cpu_rtf_est": 1.15,
-            "apple_silicon_rtf_est": 0.22,
+            "id": "moonshine-v2-small",
+            "name": "Moonshine v2 Small Streaming (123M)",
+            "tier": "ultra-fast-cpu",
+            "architecture_category": "non-llm",
+            "streaming_mode": "causal-streaming",
+            "params_m": 123.0,
+            "disk_mb": 150.0,
+            "ram_mb": 280.0,
+            "peak_ram_mb": 450.0,
+            "wer_pct_est": 7.84,
+            "latency_ms_est": 120.0,
             "license": "MIT",
-            "sample_rate_hz": 24000,
-            "runtimes": ["pytorch", "mlx", "onnx-cpu"],
-            "platforms": ["macos", "windows", "linux"],
-            "default_voices": ["studio_warm_f", "studio_narrator_m", "conversational_f"],
-            "download_sources": {
-                "huggingface": "ResembleAI/chatterbox-turbo",
-            },
-            "recommended_profile": "studio",
-            "description": "Expressive paralinguistic studio model with voice cloning and rich emotional prosody for Apple Silicon / GPU / high-core workstations.",
-        },
+            "code_license": "MIT",
+            "weight_license": "MIT",
+            "commercial_safe": True,
+            "runtimes": ["onnx-cpu", "sherpa-onnx"],
+            "platforms": ["macos", "windows", "android", "ipados", "ios"],
+            "languages": ["en"],
+            "notes": "Native streaming voice-agent STT (~120 ms chunk latency) safe on iPhone 12.",
+        }
     ],
 }
 
@@ -327,7 +544,6 @@ def resolve_catalog_path(explicit_path: str | Path | None = None) -> Path | None
     if env_path:
         candidates.append(Path(env_path))
 
-    # Relative to hub/neural_voice_hub/catalog.py -> ../../.. -> repo root/catalog/models.json
     pkg_dir = Path(__file__).resolve().parent
     candidates.append(pkg_dir.parent.parent / "catalog" / "models.json")
     candidates.append(Path.cwd() / "catalog" / "models.json")
@@ -350,6 +566,13 @@ def _infer_backend_family(model_id: str, runtimes: list[str]) -> str:
     if any("onnx" in r.lower() for r in runtimes):
         return "supertonic-onnx"
     return "mock-preview"
+
+
+def _infer_commercial_safe(license_str: str) -> bool:
+    low = license_str.lower()
+    if any(tok in low for tok in ("cc-by-nc", "non-commercial", "r&nc", "research", "gpl-3", "bilibili", "fish community")):
+        return False
+    return True
 
 
 def _parse_profiles(raw_profiles: Any) -> dict[str, LatencyProfile]:
@@ -402,6 +625,34 @@ def _parse_voices(raw_voices: Any) -> list[str]:
     return voices or ["af_heart"]
 
 
+def _parse_fleet(raw_fleet: Any) -> dict[str, DeviceProfile]:
+    fleet: dict[str, DeviceProfile] = {}
+    if not isinstance(raw_fleet, dict):
+        raw_fleet = DEFAULT_CATALOG_DATA["hardware_fleet"]
+    for did, item in raw_fleet.items():
+        if not isinstance(item, dict):
+            continue
+        fleet[did] = DeviceProfile(
+            id=str(item.get("id", did)),
+            name=str(item.get("name", did)),
+            platform=str(item.get("platform", "linux")),
+            silicon=str(item.get("silicon", "")),
+            memory_tiers_gb=[int(x) for x in item.get("memory_tiers_gb", [16])],
+            default_memory_gb=int(item.get("default_memory_gb", 16)),
+            bandwidth_gb_s=float(item.get("bandwidth_gb_s", 100.0)),
+            usable_memory_ratio=float(item.get("usable_memory_ratio", 0.70)),
+            safe_ram_mb=int(item.get("safe_ram_mb", 8192)),
+            hard_ram_mb=int(item.get("hard_ram_mb", 10240)),
+            prefer_ram_mb=int(item.get("prefer_ram_mb", 4096)),
+            max_audio_llm_params_m=float(item.get("max_audio_llm_params_m", 8000.0)),
+            supports_background_metal=bool(item.get("supports_background_metal", False)),
+            can_host_lan_hub=bool(item.get("can_host_lan_hub", False)),
+            primary_runtimes=[str(r) for r in item.get("primary_runtimes", [])],
+            caveats=[str(c) for c in item.get("caveats", [])],
+        )
+    return fleet
+
+
 def _parse_models(raw_models: Any) -> dict[str, ModelSpec]:
     models: dict[str, ModelSpec] = {}
     if not isinstance(raw_models, list):
@@ -414,9 +665,17 @@ def _parse_models(raw_models: Any) -> dict[str, ModelSpec]:
         "params_m",
         "disk_mb",
         "ram_mb",
+        "peak_ram_mb",
         "cpu_rtf_est",
         "apple_silicon_rtf_est",
+        "ttfa_ms_est",
         "license",
+        "code_license",
+        "weight_license",
+        "commercial_safe",
+        "license_caveats",
+        "revenue_cap_usd",
+        "forbids_hosted_api",
         "sample_rate_hz",
         "runtimes",
         "platforms",
@@ -426,9 +685,13 @@ def _parse_models(raw_models: Any) -> dict[str, ModelSpec]:
         "description",
         "notes",
         "architecture",
+        "architecture_category",
+        "status",
+        "streaming_mode",
         "languages",
         "supports_voice_cloning",
         "supports_voice_blending",
+        "supports_multi_speaker",
         "utmos_est",
         "wer_pct_est",
         "backend_family",
@@ -447,16 +710,34 @@ def _parse_models(raw_models: Any) -> dict[str, ModelSpec]:
         extra = {k: v for k, v in item.items() if k not in known_keys}
         utmos = item.get("utmos_est")
         wer = item.get("wer_pct_est")
+        ttfa = item.get("ttfa_ms_est")
+        ram_mb = float(item.get("ram_mb") or 0.0)
+        peak_ram_mb = float(item.get("peak_ram_mb") or ram_mb)
+        lic = str(item.get("license", "Apache-2.0"))
+        commercial_safe = (
+            bool(item["commercial_safe"])
+            if "commercial_safe" in item
+            else _infer_commercial_safe(lic)
+        )
+        rev_cap = item.get("revenue_cap_usd")
         spec = ModelSpec(
             id=mid,
             name=str(item.get("name", mid)),
             tier=str(item.get("tier", "balanced")),
             params_m=float(item.get("params_m") or 0.0),
             disk_mb=float(item.get("disk_mb") or 0.0),
-            ram_mb=float(item.get("ram_mb") or 0.0),
+            ram_mb=ram_mb,
+            peak_ram_mb=peak_ram_mb,
             cpu_rtf_est=float(item.get("cpu_rtf_est") or 0.25),
             apple_silicon_rtf_est=float(item.get("apple_silicon_rtf_est") or 0.1),
-            license=str(item.get("license", "Apache-2.0")),
+            ttfa_ms_est=float(ttfa) if ttfa is not None else None,
+            license=lic,
+            code_license=str(item.get("code_license") or lic),
+            weight_license=str(item.get("weight_license") or lic),
+            commercial_safe=commercial_safe,
+            license_caveats=str(item.get("license_caveats") or ""),
+            revenue_cap_usd=int(rev_cap) if rev_cap is not None else None,
+            forbids_hosted_api=bool(item.get("forbids_hosted_api", False)),
             sample_rate_hz=int(item.get("sample_rate_hz") or 24000),
             runtimes=runtimes,
             platforms=platforms,
@@ -465,17 +746,108 @@ def _parse_models(raw_models: Any) -> dict[str, ModelSpec]:
             recommended_profile=str(item.get("recommended_profile", "balanced")),
             description=str(item.get("description") or item.get("notes") or ""),
             architecture=str(item.get("architecture") or ""),
+            architecture_category=str(item.get("architecture_category") or "non-llm"),
+            status=str(item.get("status") or "active"),
+            streaming_mode=str(item.get("streaming_mode") or "chunked-streaming"),
             languages=languages,
             supports_voice_cloning=bool(item.get("supports_voice_cloning", False)),
             supports_voice_blending=bool(
                 item.get("supports_voice_blending", "kokoro" in mid.lower())
             ),
+            supports_multi_speaker=bool(item.get("supports_multi_speaker", False)),
             utmos_est=float(utmos) if utmos is not None else None,
             wer_pct_est=float(wer) if wer is not None else None,
             backend_family=str(item.get("backend_family") or _infer_backend_family(mid, runtimes)),
             extra=extra,
         )
         models[mid] = spec
+    return models
+
+
+def _parse_stt_models(raw_stt: Any) -> dict[str, STTModelSpec]:
+    models: dict[str, STTModelSpec] = {}
+    if not isinstance(raw_stt, list):
+        return models
+
+    known_keys = {
+        "id",
+        "name",
+        "tier",
+        "params_m",
+        "disk_mb",
+        "ram_mb",
+        "peak_ram_mb",
+        "wer_pct_est",
+        "latency_ms_est",
+        "license",
+        "code_license",
+        "weight_license",
+        "commercial_safe",
+        "license_caveats",
+        "revenue_cap_usd",
+        "forbids_hosted_api",
+        "architecture_category",
+        "status",
+        "streaming_mode",
+        "runtimes",
+        "platforms",
+        "languages",
+        "supports_diarization",
+        "supports_keyword_biasing",
+        "supports_translation",
+        "download_sources",
+        "description",
+        "notes",
+    }
+
+    for item in raw_stt:
+        if not isinstance(item, dict) or not item.get("id"):
+            continue
+        mid = str(item["id"]).strip()
+        ram_mb = float(item.get("ram_mb") or 0.0)
+        peak_ram_mb = float(item.get("peak_ram_mb") or ram_mb)
+        lic = str(item.get("license", "Apache-2.0"))
+        wer = item.get("wer_pct_est")
+        lat = item.get("latency_ms_est")
+        rev_cap = item.get("revenue_cap_usd")
+        dl = item.get("download_sources", {})
+        if not isinstance(dl, dict):
+            dl = {"url": str(dl)}
+        extra = {k: v for k, v in item.items() if k not in known_keys}
+        models[mid] = STTModelSpec(
+            id=mid,
+            name=str(item.get("name", mid)),
+            tier=str(item.get("tier", "balanced")),
+            params_m=float(item.get("params_m") or 0.0),
+            disk_mb=float(item.get("disk_mb") or 0.0),
+            ram_mb=ram_mb,
+            peak_ram_mb=peak_ram_mb,
+            wer_pct_est=float(wer) if wer is not None else None,
+            latency_ms_est=float(lat) if lat is not None else None,
+            license=lic,
+            code_license=str(item.get("code_license") or lic),
+            weight_license=str(item.get("weight_license") or lic),
+            commercial_safe=(
+                bool(item["commercial_safe"])
+                if "commercial_safe" in item
+                else _infer_commercial_safe(lic)
+            ),
+            license_caveats=str(item.get("license_caveats") or ""),
+            revenue_cap_usd=int(rev_cap) if rev_cap is not None else None,
+            forbids_hosted_api=bool(item.get("forbids_hosted_api", False)),
+            architecture_category=str(item.get("architecture_category") or "non-llm"),
+            status=str(item.get("status") or "active"),
+            streaming_mode=str(item.get("streaming_mode") or "batch"),
+            runtimes=[str(r) for r in item.get("runtimes", ["onnx-cpu"])],
+            platforms=[str(p) for p in item.get("platforms", ["macos", "windows"])],
+            languages=[str(lang) for lang in item.get("languages", ["en"])],
+            supports_diarization=bool(item.get("supports_diarization", False)),
+            supports_keyword_biasing=bool(item.get("supports_keyword_biasing", False)),
+            supports_translation=bool(item.get("supports_translation", False)),
+            download_sources=dl,
+            description=str(item.get("description") or item.get("notes") or ""),
+            extra=extra,
+        )
     return models
 
 
@@ -493,12 +865,18 @@ def load_catalog(catalog_path: str | Path | None = None) -> ModelCatalog:
     models = _parse_models(raw.get("models"))
     if not models:
         models = _parse_models(DEFAULT_CATALOG_DATA["models"])
+    stt_models = _parse_stt_models(raw.get("stt_models"))
+    if not stt_models:
+        stt_models = _parse_stt_models(DEFAULT_CATALOG_DATA.get("stt_models"))
+    fleet = _parse_fleet(raw.get("hardware_fleet"))
 
     return ModelCatalog(
         source_path=source,
         profiles=profiles,
         models=models,
-        schema_version=str(raw.get("schema_version", "1.0")),
+        schema_version=str(raw.get("schema_version", "2.0.0")),
         default_model_by_platform=dict(raw.get("default_model_by_platform") or {}),
         default_ultra_fast_by_platform=dict(raw.get("default_ultra_fast_by_platform") or {}),
+        stt_models=stt_models,
+        hardware_fleet=fleet,
     )

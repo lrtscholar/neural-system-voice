@@ -18,10 +18,11 @@ import kotlin.math.sin
  * Pluggable On-Device ONNX Runtime CPU / LAN Hub synthesis engine.
  *
  * Weight lookup directory: `<appExternalFilesDir>/models/<onnxFileName>`
- * (e.g. `kokoro-v1.0.int8.onnx`, `en_US-lessac-medium.onnx`, `kitten_tts_nano_v0_1.onnx`,
- * `supertonic-tts.onnx`, `paradee-8m.onnx`).
+ * (e.g. `kokoro-v1.0.int8.onnx`, `en_US-lessac-medium.onnx`, `kitten_tts_nano_int8.onnx`,
+ * `supertonic-3.onnx`, `paradee-8m-int8.onnx`). Non-ONNX formats such as `.gguf`
+ * (`phonon-31m-en.gguf`) require `xn-ptts` / `llama.cpp` or LAN Hub offload.
  *
- * If a LAN Hub URL is configured in preferences (e.g. `http://192.168.1.10:7860`),
+ * If a LAN Hub URL is configured in preferences (e.g. `http://192.168.1.10:8765`),
  * streams PCM chunks from the Hub for studio-tier models.
  */
 class OnnxTtsEngine(private val context: Context) {
@@ -42,6 +43,15 @@ class OnnxTtsEngine(private val context: Context) {
     fun ensureLoaded(spec: TtsModelSpec): Boolean {
         if (loadedModelId == spec.id && session != null) return true
 
+        if (!spec.onnxFileName.endsWith(".onnx", ignoreCase = true)) {
+            Log.w(
+                TAG,
+                "Model ${spec.id} (${spec.onnxFileName}) is not an ONNX graph; " +
+                    "run via xn-ptts/llama.cpp or configure a LAN Hub URL."
+            )
+            return false
+        }
+
         val modelFile = File(modelsDir(), spec.onnxFileName)
         if (!modelFile.exists()) {
             Log.w(TAG, "Model weights not found at ${modelFile.absolutePath}")
@@ -49,14 +59,20 @@ class OnnxTtsEngine(private val context: Context) {
         }
 
         releaseSession()
-        val opts = OrtSession.SessionOptions().apply {
-            setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(2, 4))
-            setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+        return try {
+            val opts = OrtSession.SessionOptions().apply {
+                setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(2, 4))
+                setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            }
+            session = env.createSession(modelFile.absolutePath, opts)
+            loadedModelId = spec.id
+            Log.i(TAG, "Loaded ONNX model ${spec.id} (${modelFile.length() / 1024 / 1024} MB)")
+            true
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to create ONNX session for ${spec.id}: ${t.message}", t)
+            releaseSession()
+            false
         }
-        session = env.createSession(modelFile.absolutePath, opts)
-        loadedModelId = spec.id
-        Log.i(TAG, "Loaded ONNX model ${spec.id} (${modelFile.length() / 1024 / 1024} MB)")
-        return true
     }
 
     @Synchronized
@@ -210,12 +226,20 @@ class OnnxTtsEngine(private val context: Context) {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
             }
+            val clampedRatio = blendRatio.coerceIn(0f, 1f)
+            val sec = secondaryVoice.trim()
+            val voiceSpec = if (sec.isNotEmpty() && clampedRatio < 0.99f) {
+                val secWeight = (1f - clampedRatio).coerceIn(0f, 1f)
+                String.format(java.util.Locale.US, "%s*%.2f+%s*%.2f", primaryVoice, clampedRatio, sec, secWeight)
+            } else {
+                primaryVoice
+            }
             val body = JSONObject().apply {
                 put("model", modelId)
                 put("input", text)
-                put("voice", primaryVoice)
-                put("secondary_voice", secondaryVoice)
-                put("blend_ratio", blendRatio.toDouble())
+                put("voice", voiceSpec)
+                put("secondary_voice", sec)
+                put("blend_ratio", clampedRatio.toDouble())
                 put("speed", speakingRate.toDouble())
                 put("profile", profile.id)
                 put("response_format", "pcm")

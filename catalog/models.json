@@ -1,23 +1,186 @@
 {
-  "schema_version": "1.0.0",
-  "updated_at": "2026-12-29",
+  "schema_version": "2.0.0",
+  "updated_at": "2026-12-30",
   "default_model_by_platform": {
     "macos": "kokoro-82m-mlx",
     "windows": "kokoro-82m-onnx-int8",
     "android": "kokoro-82m-onnx-int8",
-    "ipados": "kokoro-82m-mlx"
+    "ipados": "kokoro-82m-mlx",
+    "ios": "gradium-phonon-31m-en"
   },
   "default_ultra_fast_by_platform": {
     "macos": "paradee-8m-int8",
     "windows": "piper-vits-en-medium",
     "android": "kittentts-nano-int8",
-    "ipados": "paradee-8m-int8"
+    "ipados": "gradium-phonon-31m-en",
+    "ios": "gradium-phonon-31m-en"
+  },
+  "hardware_fleet": {
+    "mac-m5-max": {
+      "id": "mac-m5-max",
+      "name": "Mac with Apple M5 Max",
+      "platform": "macos",
+      "silicon": "Apple M5 Max (18-core CPU, 32/40-core GPU w/ Neural Accelerators, 16-core ANE)",
+      "memory_tiers_gb": [36, 48, 64, 128],
+      "default_memory_gb": 64,
+      "bandwidth_gb_s": 614,
+      "usable_memory_ratio": 0.70,
+      "safe_ram_mb": 45875,
+      "hard_ram_mb": 58368,
+      "prefer_ram_mb": 32768,
+      "max_audio_llm_params_m": 65000,
+      "supports_background_metal": true,
+      "can_host_lan_hub": true,
+      "primary_runtimes": [
+        "mlx",
+        "mlx-audio",
+        "mlx-audio-swift",
+        "mlx-vlm",
+        "coreml",
+        "fluidaudio-coreml",
+        "whisper-cpp-coreml",
+        "llama-cpp-cpu",
+        "gguf-cpu",
+        "xn-ptts",
+        "sherpa-onnx",
+        "onnx-cpu"
+      ],
+      "caveats": [
+        "Only single-node device in the 5-device fleet able to run BF16 24B-31B Audio/Omni-LLMs and 4-bit ZONOS3-Small (128 GB safe tier; 64 GB is tight for ZONOS3-Small).",
+        "36 GB M5 Max tier has 460 GB/s bandwidth (32-core GPU); 48/64/128 GB tiers have 614 GB/s (40-core GPU).",
+        "Full BF16 ZONOS3-Small (~152 GB total) exceeds even 128 GB; use 4-bit (~45 GB) on 128 GB.",
+        "Ideal LAN Audio Hub via mlx-audio OpenAI-compatible server; for heavy multi-user batched serving prefer discrete CUDA."
+      ]
+    },
+    "laptop-rtx5090-mobile": {
+      "id": "laptop-rtx5090-mobile",
+      "name": "Laptop with NVIDIA RTX 5090 Mobile (24 GB)",
+      "platform": "windows",
+      "silicon": "Blackwell GB203 (sm_120, 10,496 CUDA cores, 82 SMs, 5th-gen Tensor Cores, 95-175 W TGP)",
+      "memory_tiers_gb": [24],
+      "default_memory_gb": 24,
+      "bandwidth_gb_s": 896,
+      "usable_memory_ratio": 0.85,
+      "safe_ram_mb": 20480,
+      "hard_ram_mb": 21504,
+      "prefer_ram_mb": 16384,
+      "max_audio_llm_params_m": 35000,
+      "supports_background_metal": false,
+      "can_host_lan_hub": true,
+      "primary_runtimes": [
+        "vllm",
+        "vllm-omni",
+        "sglang-omni",
+        "pytorch-cuda",
+        "trt-edge-llm",
+        "onnx-cpu",
+        "onnx-directml",
+        "sherpa-onnx",
+        "llama-cpp-cpu",
+        "gguf-cpu",
+        "xn-ptts",
+        "faster-whisper"
+      ],
+      "caveats": [
+        "NOT the 32 GB (1,792 GB/s) desktop RTX 5090: Mobile GB203 has 24 GB GDDR7 and half the bandwidth (896 GB/s). Leave 2-4 GB headroom for KV cache, vocoder, and CUDA graphs (budget <=20-21 GB).",
+        "Blackwell sm_120 trap: consumer/mobile Blackwell lacks datacenter sm_100 TMEM/tcgen05, so upstream FlashAttention-4 fails natively. Use FA2 via Triton, FlashInfer, or source-built vLLM with TORCH_CUDA_ARCH_LIST='12.0' on CUDA 12.8+.",
+        "Quantize MOSS-TTS to Q8_0 (~13 GB), MiMo-V2.5-ASR to FP8 (~18 GB), and VibeVoice-ASR to 4-bit (~6 GB) for true 60-min single-pass without OOM."
+      ]
+    },
+    "ipad-pro-m5": {
+      "id": "ipad-pro-m5",
+      "name": "iPad Pro (Apple M5)",
+      "platform": "ipados",
+      "silicon": "Apple M5 (9/10-core CPU, 10-core GPU w/ Neural Accelerators, 16-core ANE)",
+      "memory_tiers_gb": [12, 16],
+      "default_memory_gb": 12,
+      "bandwidth_gb_s": 153.6,
+      "usable_memory_ratio": 0.72,
+      "safe_ram_mb": 8704,
+      "hard_ram_mb": 9216,
+      "prefer_ram_mb": 4096,
+      "max_audio_llm_params_m": 4500,
+      "supports_background_metal": false,
+      "can_host_lan_hub": false,
+      "primary_runtimes": [
+        "mlx-audio-swift",
+        "mlx",
+        "coreml",
+        "fluidaudio-coreml",
+        "sherpa-onnx",
+        "onnx-cpu",
+        "xn-ptts",
+        "whisper-cpp-coreml"
+      ],
+      "caveats": [
+        "Requires com.apple.developer.kernel.increased-memory-limit entitlement (~8-9 GB usable on 12 GB; ~11-12 GB on 16 GB) plus MLX.Memory.cacheLimit tuning and os_proc_available_memory() checks.",
+        "Foreground Metal/MLX allocations still hit iPadOS Jetsam; background or lock-screen audio can invalidate Metal contexts — keep CPU (sherpa-onnx/xn-ptts) or CoreML/ANE fallback.",
+        "Use canonical Neywa-Labs/mlx-audio-swift (MLXAudioTTS / MLXAudioSTT) rather than legacy Blaizzy/mlx-audio-swift URLs."
+      ]
+    },
+    "galaxy-s25-ultra": {
+      "id": "galaxy-s25-ultra",
+      "name": "Samsung Galaxy S25 Ultra",
+      "platform": "android",
+      "silicon": "Snapdragon 8 Elite for Galaxy (SM8750, Oryon V2, Adreno 830, Hexagon NPU HTP)",
+      "memory_tiers_gb": [12, 16],
+      "default_memory_gb": 12,
+      "bandwidth_gb_s": 76.8,
+      "usable_memory_ratio": 0.50,
+      "safe_ram_mb": 6144,
+      "hard_ram_mb": 8192,
+      "prefer_ram_mb": 3500,
+      "max_audio_llm_params_m": 4000,
+      "supports_background_metal": false,
+      "can_host_lan_hub": false,
+      "primary_runtimes": [
+        "sherpa-onnx",
+        "onnx-cpu",
+        "litert-qnn",
+        "executorch",
+        "llama-cpp-cpu",
+        "xn-ptts"
+      ],
+      "caveats": [
+        "12 GB LPDDR5X globally (16 GB only on select 1 TB KR/CN/TW/HK SKUs); practical working budget ~4-8 GB under One UI / Android LMK pressure.",
+        "QNN HTP Hexagon NPU requires static fixed input shapes (e.g., 5s/10s .bin context binaries with pad/truncate + upstream VAD). Supported on Paraformer/SenseVoice/selected Zipformer; Whisper autoregressive decoders typically stay on CPU/ORT.",
+        "Verified SD 8 Elite benchmark: Qwen3-ASR-1.7B runs at ~0.44-0.46x RTF (~3.19 GB peak RAM); Kokoro-82M INT8 runs <0.5 RTF."
+      ]
+    },
+    "iphone-12": {
+      "id": "iphone-12",
+      "name": "iPhone 12 (Regular, 4 GB RAM)",
+      "platform": "ios",
+      "silicon": "Apple A14 Bionic (6-core CPU, 4-core GPU, 16-core ANE)",
+      "memory_tiers_gb": [4],
+      "default_memory_gb": 4,
+      "bandwidth_gb_s": 34.1,
+      "usable_memory_ratio": 0.38,
+      "safe_ram_mb": 1536,
+      "hard_ram_mb": 1843,
+      "prefer_ram_mb": 512,
+      "max_audio_llm_params_m": 100,
+      "supports_background_metal": false,
+      "can_host_lan_hub": false,
+      "primary_runtimes": [
+        "sherpa-onnx",
+        "onnx-cpu",
+        "xn-ptts",
+        "fluidaudio-coreml",
+        "whisper-cpp-coreml"
+      ],
+      "caveats": [
+        "Strict iOS Jetsam (SIGKILL -9) kill ceiling at ~1.8-2.2 GB (~1.5-1.8 GB safe working budget; prefer <=500 MB peak). increased-memory-limit yields minimal extra room on 4 GB devices.",
+        "No Audio-LLMs > ~100M parameters and no Whisper medium / large-v3-turbo (guaranteed Jetsam kill).",
+        "Lock-screen/background TTS invalidates Metal GPU contexts — stick to CPU (sherpa-onnx/xn-ptts) or CoreML/ANE with aggressive @autoreleasepool chunking."
+      ]
+    }
   },
   "latency_profiles": {
     "ultra-low": {
       "id": "ultra-low",
       "name": "Ultra-Low Latency",
-      "description": "Fastest Time-to-First-Audio for screen readers, UI feedback, and slow or thermally constrained CPUs. Aggressive first-clause chunking with tight silence trimming.",
+      "description": "Fastest Time-to-First-Audio for screen readers, UI feedback, live voice agents, and thermally or RAM-constrained devices. Aggressive first-clause chunking with tight silence trimming.",
       "first_chunk_chars": 48,
       "max_chunk_chars": 160,
       "leading_silence_ms": 8,
@@ -28,7 +191,7 @@
     "balanced": {
       "id": "balanced",
       "name": "Balanced (Recommended)",
-      "description": "Clause-aware natural prosody with responsive sub-250 ms warm TTFA. Ideal daily default for system-wide TTS on macOS, Windows, Android, and iPadOS.",
+      "description": "Clause-aware natural prosody with responsive sub-250 ms warm TTFA. Ideal daily default for system-wide TTS on macOS, Windows, Android, iPadOS, and iOS.",
       "first_chunk_chars": 90,
       "max_chunk_chars": 240,
       "leading_silence_ms": 15,
@@ -39,7 +202,7 @@
     "studio": {
       "id": "studio",
       "name": "Studio / Expressive",
-      "description": "Full-sentence context window for optimal breath cadence, emotional continuity, and long-form narration, audiobooks, and dialogue.",
+      "description": "Full-sentence context window for optimal breath cadence, emotional continuity, and long-form narration, audiobooks, and multi-speaker dialogue.",
       "first_chunk_chars": 180,
       "max_chunk_chars": 420,
       "leading_silence_ms": 30,
@@ -50,15 +213,77 @@
   },
   "models": [
     {
+      "id": "gradium-phonon-31m-en",
+      "name": "Gradium Phonon 31M (EN)",
+      "tier": "ultra-fast-cpu",
+      "architecture_category": "hybrid-ar-flow",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
+      "params_m": 31.0,
+      "disk_mb": 65,
+      "ram_mb": 85,
+      "peak_ram_mb": 140,
+      "cpu_rtf_est": 0.12,
+      "apple_silicon_rtf_est": 0.03,
+      "ttfa_ms_est": 7,
+      "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "phonon-31m-en is Apache-2.0 commercial-safe. Avoid the 40M multilingual variants for commercial use (CC-BY-NC-4.0).",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "xn-ptts",
+        "gguf-cpu",
+        "mlx-audio-swift",
+        "audio-cpp"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados",
+        "ios"
+      ],
+      "default_voices": [
+        "default_en"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/gradium/phonon-31m-en",
+        "gguf": "https://huggingface.co/ggml-org/phonon-31m-en-GGUF",
+        "runtime": "https://github.com/gradium-ai/xn-ptts"
+      },
+      "recommended_profile": "ultra-low",
+      "architecture": "Hybrid AR causal transformer + Flow-Matching + Mimi codec (24 kHz)",
+      "languages": [
+        "en"
+      ],
+      "supports_voice_cloning": false,
+      "supports_voice_blending": false,
+      "supports_multi_speaker": false,
+      "utmos_est": 4.25,
+      "wer_pct_est": 2.4,
+      "notes": "Single-digit millisecond TTFA (~7 ms on M-series laptop CPU) and single-core real-time synthesis in ~85 MB RAM. Top iPhone 12 Jetsam-safe voice agent pick."
+    },
+    {
       "id": "paradee-8m-int8",
       "name": "Paradee-8M (INT8 ONNX)",
       "tier": "ultra-fast-cpu",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "chunked-streaming",
       "params_m": 7.9,
       "disk_mb": 9,
       "ram_mb": 64,
+      "peak_ram_mb": 96,
       "cpu_rtf_est": 0.02,
       "apple_silicon_rtf_est": 0.01,
+      "ttfa_ms_est": 35,
       "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
       "sample_rate_hz": 24000,
       "runtimes": [
         "onnx-cpu",
@@ -69,7 +294,8 @@
         "macos",
         "windows",
         "android",
-        "ipados"
+        "ipados",
+        "ios"
       ],
       "default_voices": [
         "af_heart"
@@ -85,30 +311,42 @@
       ],
       "supports_voice_cloning": false,
       "supports_voice_blending": false,
+      "supports_multi_speaker": false,
       "utmos_est": 4.05,
       "wer_pct_est": 3.4,
-      "notes": "Single-voice Kokoro-82M distillation running ~50-62x real-time on a single CPU thread; ideal for ultra-old laptops, Raspberry Pi, and budget Android phones."
+      "notes": "Single-voice Kokoro-82M distillation running ~50-62x real-time on a single CPU thread; ideal for ultra-old laptops, Raspberry Pi, iPhone 12, and budget Android phones."
     },
     {
       "id": "kittentts-nano-int8",
       "name": "KittenTTS Nano (INT8 ONNX)",
       "tier": "ultra-fast-cpu",
-      "params_m": 15.0,
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "chunked-streaming",
+      "params_m": 17.0,
       "disk_mb": 24,
       "ram_mb": 110,
+      "peak_ram_mb": 160,
       "cpu_rtf_est": 0.13,
       "apple_silicon_rtf_est": 0.04,
+      "ttfa_ms_est": 60,
       "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0 (verify per version; Kitten-TTS 2 uses Stellon Labs Community)",
+      "commercial_safe": true,
+      "license_caveats": "Edge Nano/Pico SDK is Apache-2.0; verify checkpoint license per version (Kitten-TTS 2 1.7B Ternary uses Stellon Labs Community <USD 1M rev/funding).",
       "sample_rate_hz": 24000,
       "runtimes": [
         "onnx-cpu",
+        "sherpa-onnx",
         "wasm"
       ],
       "platforms": [
         "macos",
         "windows",
         "android",
-        "ipados"
+        "ipados",
+        "ios"
       ],
       "default_voices": [
         "Bella",
@@ -125,36 +363,101 @@
         "github": "https://github.com/KittenML/KittenTTS"
       },
       "recommended_profile": "ultra-low",
-      "architecture": "Lightweight StyleTTS 2-inspired ONNX",
+      "architecture": "Lightweight StyleTTS 2-inspired ONNX (Pico 7M / Nano 17M / Mini 82M)",
       "languages": [
         "en"
       ],
       "supports_voice_cloning": false,
       "supports_voice_blending": false,
+      "supports_multi_speaker": false,
       "utmos_est": 3.95,
       "wer_pct_est": 3.6,
-      "notes": "Multi-voice 15M-parameter edge model (also available in 40M Micro and 80M Mini). 7-8x real-time on low-power CPUs with tiny 24 MB INT8 footprint."
+      "notes": "Multi-voice compact edge model (Pico 7M ~40-50 MB RAM, Nano 17M, Mini 82M). Faster than real-time on 1 smartphone core."
     },
     {
-      "id": "piper-vits-en-medium",
-      "name": "Piper VITS (English Medium ONNX)",
+      "id": "soprano-1.1-80m",
+      "name": "Soprano-1.1 (80M AR LM + Vocos 32 kHz)",
       "tier": "ultra-fast-cpu",
-      "params_m": 20.0,
-      "disk_mb": 63,
-      "ram_mb": 140,
-      "cpu_rtf_est": 0.08,
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
+      "params_m": 80.0,
+      "disk_mb": 160,
+      "ram_mb": 260,
+      "peak_ram_mb": 400,
+      "cpu_rtf_est": 0.05,
       "apple_silicon_rtf_est": 0.03,
-      "license": "GPL-3.0 (engine) / CC0-1.0 & MIT (voices)",
-      "sample_rate_hz": 22050,
+      "ttfa_ms_est": 180,
+      "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "sample_rate_hz": 32000,
       "runtimes": [
         "onnx-cpu",
-        "sherpa-onnx"
+        "gguf-cpu",
+        "mlx-audio-swift",
+        "pytorch-cpu"
       ],
       "platforms": [
         "macos",
         "windows",
         "android",
-        "ipados"
+        "ipados",
+        "ios"
+      ],
+      "default_voices": [
+        "default_us",
+        "default_uk"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/ekwek/Soprano-1.1-80M"
+      },
+      "recommended_profile": "ultra-low",
+      "architecture": "True AR Qwen-style LM + Vocos 32 kHz",
+      "languages": [
+        "en-US",
+        "en-GB"
+      ],
+      "supports_voice_cloning": false,
+      "supports_voice_blending": false,
+      "supports_multi_speaker": false,
+      "utmos_est": 4.30,
+      "wer_pct_est": 2.2,
+      "notes": "Up to ~20x real-time (RTF ~0.05) with <250 ms CPU TTFA and crisp 32 kHz audio. v1.1 cut hallucinations ~95%. Fits iPhone 12 safely (~160-400 MB RAM)."
+    },
+    {
+      "id": "piper-vits-en-medium",
+      "name": "Piper VITS (English Medium ONNX)",
+      "tier": "ultra-fast-cpu",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "chunked-streaming",
+      "params_m": 20.0,
+      "disk_mb": 75,
+      "ram_mb": 140,
+      "peak_ram_mb": 300,
+      "cpu_rtf_est": 0.08,
+      "apple_silicon_rtf_est": 0.03,
+      "ttfa_ms_est": 45,
+      "license": "GPL-3.0-or-later (piper1-gpl) / per-voice dataset licenses",
+      "code_license": "GPL-3.0-or-later",
+      "weight_license": "Per-voice (CC0-1.0 / MIT / dataset-specific)",
+      "commercial_safe": false,
+      "license_caveats": "OHF-Voice/piper1-gpl is GPL-3.0 copyleft (legacy rhasspy/piper MIT archived Oct 2025); audit individual voice dataset licenses before proprietary shipping.",
+      "sample_rate_hz": 22050,
+      "runtimes": [
+        "onnx-cpu",
+        "sherpa-onnx",
+        "wasm"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados",
+        "ios"
       ],
       "default_voices": [
         "en_US-lessac-medium",
@@ -183,31 +486,45 @@
       ],
       "supports_voice_cloning": false,
       "supports_voice_blending": false,
+      "supports_multi_speaker": false,
       "utmos_est": 3.85,
       "wer_pct_est": 3.2,
-      "notes": "Battle-tested low-resource baseline with 35+ languages and deterministic espeak-ng phonemization; runs smoothly even on dual-core CPUs and older Android hardware."
+      "notes": "Battle-tested low-resource baseline with dozens of languages and deterministic espeak-ng phonemization; runs smoothly even on dual-core CPUs, RPi 4, and iPhone 12."
     },
     {
       "id": "supertonic-3-onnx",
-      "name": "Supertonic 3 (5-Step Flow ONNX)",
+      "name": "Supertonic 3 (ONNX Multilingual)",
       "tier": "ultra-fast-cpu",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "chunked-streaming",
       "params_m": 99.0,
-      "disk_mb": 400,
-      "ram_mb": 520,
-      "cpu_rtf_est": 0.31,
+      "disk_mb": 123,
+      "ram_mb": 250,
+      "peak_ram_mb": 350,
+      "cpu_rtf_est": 0.25,
       "apple_silicon_rtf_est": 0.08,
+      "ttfa_ms_est": 90,
       "license": "OpenRAIL-M (weights) / MIT (SDK)",
+      "code_license": "MIT",
+      "weight_license": "OpenRAIL-M",
+      "commercial_safe": true,
+      "license_caveats": "OpenRAIL-M includes responsible-AI use restrictions; upstream repo archived at supertone-oss-archive.",
       "sample_rate_hz": 44100,
       "runtimes": [
         "onnx-cpu",
+        "sherpa-onnx",
+        "litert-qnn",
         "onnx-directml",
-        "onnx-coreml"
+        "onnx-coreml",
+        "wasm"
       ],
       "platforms": [
         "macos",
         "windows",
         "android",
-        "ipados"
+        "ipados",
+        "ios"
       ],
       "default_voices": [
         "F1",
@@ -217,16 +534,14 @@
         "F5",
         "M1",
         "M2",
-        "M3",
-        "M4",
-        "M5"
+        "M3"
       ],
       "download_sources": {
-        "huggingface": "https://huggingface.co/Supertone",
-        "github": "https://github.com/supertone-inc/supertonic"
+        "huggingface": "https://huggingface.co/Supertone/supertonic-3",
+        "github": "https://github.com/supertone-oss-archive/supertonic"
       },
       "recommended_profile": "ultra-low",
-      "architecture": "4-stage Euler flow-matching ONNX pipeline",
+      "architecture": "ONNX neural flow-matching pipeline (31 languages)",
       "languages": [
         "en",
         "ko",
@@ -240,34 +555,45 @@
         "ru",
         "31 total"
       ],
-      "supports_voice_cloning": true,
+      "supports_voice_cloning": false,
       "supports_voice_blending": false,
+      "supports_multi_speaker": false,
       "utmos_est": 4.22,
       "wer_pct_est": 2.6,
-      "notes": "Native 44.1 kHz output across 31 languages with configurable step count (5-step sweet spot achieves ~3.2x RT on CPU; avoid 2-step due to slurring)."
+      "notes": "Compact ~123 MB ONNX across 31 languages + lang='na' with preset styles (M1-M3, F1-F5) and <laugh>, <breath>, <sigh> cues; no native zero-shot cloning. Smooth on all 5 devices including iPhone 12 INT8 and S25 Ultra LiteRT+QNN."
     },
     {
       "id": "kokoro-82m-onnx-int8",
       "name": "Kokoro-82M (INT8 ONNX)",
       "tier": "ultra-fast-cpu",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "chunked-streaming",
       "params_m": 82.0,
       "disk_mb": 142,
       "ram_mb": 320,
+      "peak_ram_mb": 500,
       "cpu_rtf_est": 0.34,
       "apple_silicon_rtf_est": 0.07,
+      "ttfa_ms_est": 110,
       "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
       "sample_rate_hz": 24000,
       "runtimes": [
         "onnx-cpu",
         "sherpa-onnx",
-        "onnx-directml",
-        "onnx-nnapi"
+        "litert-qnn",
+        "onnx-directml"
       ],
       "platforms": [
         "macos",
         "windows",
         "android",
-        "ipados"
+        "ipados",
+        "ios"
       ],
       "default_voices": [
         "af_heart",
@@ -299,20 +625,30 @@
       ],
       "supports_voice_cloning": false,
       "supports_voice_blending": true,
+      "supports_multi_speaker": false,
       "utmos_est": 4.38,
       "wer_pct_est": 2.1,
-      "notes": "Best naturalness-per-MB on x86/ARM CPUs (~114 MB INT8 graph + ~28 MB voices-v1.0.bin). Recommended CPU default for Windows and Android."
+      "notes": "Top CPU naturalness-per-MB (~300-500 MB INT8 RAM, <0.5 RTF on S25 Ultra, Jetsam-safe on iPhone 12 via sherpa-onnx INT8). Unified cross-platform Pattern C champion."
     },
     {
       "id": "kokoro-82m-onnx",
       "name": "Kokoro-82M (FP16/FP32 ONNX)",
       "tier": "balanced",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "chunked-streaming",
       "params_m": 82.0,
-      "disk_mb": 192,
+      "disk_mb": 326,
       "ram_mb": 480,
+      "peak_ram_mb": 720,
       "cpu_rtf_est": 0.51,
       "apple_silicon_rtf_est": 0.09,
+      "ttfa_ms_est": 140,
       "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
       "sample_rate_hz": 24000,
       "runtimes": [
         "onnx-cpu",
@@ -357,23 +693,34 @@
       ],
       "supports_voice_cloning": false,
       "supports_voice_blending": true,
+      "supports_multi_speaker": false,
       "utmos_est": 4.45,
       "wer_pct_est": 1.9,
-      "notes": "Gold-standard sub-100M prosody (UTMOS ~4.45) with full speaker-embedding interpolation (e.g., 0.72 af_heart + 0.28 af_bella). FP16 ~164 MB (+28 MB voices); FP32 ~326 MB."
+      "notes": "Gold-standard sub-100M prosody (UTMOS ~4.45) with 54+ blendable preset voices. Avoid FP32 on iPhone 12 (~1.3 RTF thermal); use INT8 on iPhone 12."
     },
     {
       "id": "kokoro-82m-mlx",
       "name": "Kokoro-82M (Native MLX Apple Silicon)",
       "tier": "balanced",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "chunked-streaming",
       "params_m": 82.0,
       "disk_mb": 195,
       "ram_mb": 420,
+      "peak_ram_mb": 650,
       "cpu_rtf_est": 0.78,
-      "apple_silicon_rtf_est": 0.04,
+      "apple_silicon_rtf_est": 0.03,
+      "ttfa_ms_est": 42,
       "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
       "sample_rate_hz": 24000,
       "runtimes": [
         "mlx",
+        "mlx-audio-swift",
         "coreml"
       ],
       "platforms": [
@@ -409,31 +756,44 @@
       ],
       "supports_voice_cloning": false,
       "supports_voice_blending": true,
+      "supports_multi_speaker": false,
       "utmos_est": 4.45,
       "wer_pct_est": 1.9,
-      "notes": "Native Metal/MLX execution on Apple Silicon achieving 15-36x real-time (RTF ~0.03-0.06) and <200 ms warm TTFA inside AVSpeechSynthesisProviderAudioUnit."
+      "notes": "Native Metal/MLX execution on Apple Silicon achieving ~0.03 RTF (33x RT) and ~42-143 ms warm TTFA on M5 Max. On iPadOS, keep CPU/CoreML fallback for lock-screen audio."
     },
     {
       "id": "pocket-tts-100m",
-      "name": "Kyutai Pocket TTS (100M)",
+      "name": "Kyutai Pocket TTS (100M / Distilled)",
       "tier": "balanced",
+      "architecture_category": "hybrid-ar-flow",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
       "params_m": 100.0,
       "disk_mb": 220,
-      "ram_mb": 450,
-      "cpu_rtf_est": 0.42,
+      "ram_mb": 230,
+      "peak_ram_mb": 450,
+      "cpu_rtf_est": 0.35,
       "apple_silicon_rtf_est": 0.16,
-      "license": "MIT",
+      "ttfa_ms_est": 200,
+      "license": "MIT (code) / CC-BY-4.0 (weights, HF gated w/ AUP)",
+      "code_license": "MIT",
+      "weight_license": "CC-BY-4.0 (HF gated w/ AUP)",
+      "commercial_safe": true,
+      "license_caveats": "Code is MIT; weights are CC-BY-4.0 (HF gated with AUP; non-gated no-clone variant also exists).",
       "sample_rate_hz": 24000,
       "runtimes": [
         "onnx-cpu",
-        "pytorch-cpu",
-        "wasm"
+        "sherpa-onnx",
+        "litert-qnn",
+        "mlx-audio-swift",
+        "pytorch-cpu"
       ],
       "platforms": [
         "macos",
         "windows",
         "android",
-        "ipados"
+        "ipados",
+        "ios"
       ],
       "default_voices": [
         "alba",
@@ -450,26 +810,36 @@
         "github": "https://github.com/kyutai-labs/pocket-tts"
       },
       "recommended_profile": "balanced",
-      "architecture": "Causal Transformer + 1-step LSD Flow Head + 12.5 Hz Mimi Codec",
+      "architecture": "Hybrid AR continuous LM + Flow-Matching + Mimi Codec (distilled down to 18.2M/6.9M/1.9M)",
       "languages": [
         "en"
       ],
       "supports_voice_cloning": true,
       "supports_voice_blending": false,
+      "supports_multi_speaker": false,
       "utmos_est": 4.30,
       "wer_pct_est": 2.3,
-      "notes": "MIT-licensed CPU-first continuous audio LM with ~200 ms streaming TTFA, ~6x real-time on M4 CPU, and zero-shot voice cloning via cached speaker KV states."
+      "notes": "Hybrid AR+Flow (~150-230 MB INT8, distilled variants down to 1.9M). ~6x RT on 2-core M4 CPU, ~200 ms TTFA, 80 ms streaming chunks, zero-shot cloning, and iPhone 12 Jetsam-safe."
     },
     {
       "id": "neutts-air-q4",
       "name": "Neuphonic NeuTTS-Air (Q4 GGUF)",
       "tier": "balanced",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
       "params_m": 748.0,
       "disk_mb": 480,
-      "ram_mb": 600,
+      "ram_mb": 750,
+      "peak_ram_mb": 1024,
       "cpu_rtf_est": 0.48,
       "apple_silicon_rtf_est": 0.18,
-      "license": "Apache-2.0",
+      "ttfa_ms_est": 220,
+      "license": "Apache-2.0 (Air/2E, gated w/ Perth watermark)",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0 (Air/2E gated; Nano uses NeuTTS Open License; 2M is proprietary)",
+      "commercial_safe": true,
+      "license_caveats": "Air & 2E list Apache-2.0 (gated, Perth watermark). Nano/later use NeuTTS Open License v1.0/v1.1; NeuTTS-2M is proprietary — verify each repo's LICENSE.",
       "sample_rate_hz": 24000,
       "runtimes": [
         "llama-cpp-cpu",
@@ -479,7 +849,8 @@
       "platforms": [
         "macos",
         "windows",
-        "android"
+        "android",
+        "ipados"
       ],
       "default_voices": [
         "dave",
@@ -489,39 +860,51 @@
       "download_sources": {
         "huggingface": "https://huggingface.co/neuphonic/neutts-air",
         "gguf_q4": "https://huggingface.co/neuphonic/neutts-air-q4-gguf",
-        "gguf_q8": "https://huggingface.co/neuphonic/neutts-air-q8-gguf"
+        "github": "https://github.com/neuphonic/neutts"
       },
       "recommended_profile": "balanced",
-      "architecture": "Qwen2-0.5B Speech LM + NeuCodec (24 kHz)",
+      "architecture": "True AR LLM (748M / 360M active) + NeuCodec (24 kHz)",
       "languages": [
         "en"
       ],
       "supports_voice_cloning": true,
       "supports_voice_blending": false,
+      "supports_multi_speaker": false,
       "utmos_est": 4.32,
       "wer_pct_est": 2.5,
-      "notes": "Instant 3-second zero-shot voice cloning on CPU via llama.cpp GGUF Q4 (~480 MB disk, 400-600 MB RAM, sub-0.5 RTF on Intel i5 / Raspberry Pi 5)."
+      "notes": "3-15s instant zero-shot voice cloning on CPU via llama.cpp GGUF Q4 (~0.6-1 GB RAM, sub-RTF on AVX2/ARMv8.2+). Borderline thermal/RAM on iPhone 12."
     },
     {
       "id": "zipvoice-distill-123m",
-      "name": "k2-fsa ZipVoice-Distill (123M)",
+      "name": "k2-fsa ZipVoice-Distill (INT8 / 4-NFE)",
       "tier": "balanced",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "chunked-streaming",
       "params_m": 123.0,
       "disk_mb": 158,
-      "ram_mb": 970,
-      "cpu_rtf_est": 1.22,
+      "ram_mb": 500,
+      "peak_ram_mb": 750,
+      "cpu_rtf_est": 0.95,
       "apple_silicon_rtf_est": 0.19,
-      "license": "Apache-2.0",
+      "ttfa_ms_est": 240,
+      "license": "Apache-2.0 (code) / CC-BY-4.0 (LibriTTS weights) — AVOID Emilia CC-BY-NC-4.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "CC-BY-4.0 (LibriTTS) / CC-BY-NC-4.0 (Emilia)",
+      "commercial_safe": true,
+      "license_caveats": "LICENSE TRAP: LibriTTS English weights are CC-BY-4.0 (commercial-safe), but Emilia ZH/EN weights are CC-BY-NC-4.0 (non-commercial)!",
       "sample_rate_hz": 24000,
       "runtimes": [
-        "gguf-cpu",
+        "sherpa-onnx",
         "onnx-cpu",
-        "pytorch-cuda",
-        "pytorch-mps"
+        "gguf-cpu",
+        "pytorch-cuda"
       ],
       "platforms": [
         "macos",
-        "windows"
+        "windows",
+        "android",
+        "ipados"
       ],
       "default_voices": [
         "zero_shot_clone"
@@ -531,27 +914,36 @@
         "github": "https://github.com/k2-fsa/ZipVoice"
       },
       "recommended_profile": "balanced",
-      "architecture": "Zipformer Flow-Matching + Vocos (4-NFE distilled)",
+      "architecture": "Non-LLM Flow-Matching + Vocos (24 kHz)",
       "languages": [
-        "en",
-        "zh"
+        "en"
       ],
       "supports_voice_cloning": true,
       "supports_voice_blending": false,
+      "supports_multi_speaker": false,
       "utmos_est": 4.34,
       "wer_pct_est": 1.8,
-      "notes": "Ultra-fast flow-matching zero-shot TTS (~0.012 RTF on GPU, ~1.22 RTF on CPU at 4-NFE, ~158 MB Q8_0 GGUF). Includes ZipVoice-Dialog for two-speaker synthesis."
+      "notes": "Zero-shot voice cloning via 24 kHz ref wav + exact transcript in sherpa-onnx (~300-700 MB peak RAM, RTF <=1.0 on desktop & S25 Ultra). ODE spike makes iPhone 12 borderline."
     },
     {
       "id": "chatterbox-turbo-350m",
-      "name": "Resemble AI Chatterbox-Turbo (350M)",
+      "name": "Resemble AI Chatterbox-Turbo (350M — RETIRED)",
       "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "retired",
+      "streaming_mode": "chunked-streaming",
       "params_m": 350.0,
       "disk_mb": 720,
       "ram_mb": 2400,
+      "peak_ram_mb": 2800,
       "cpu_rtf_est": 1.65,
       "apple_silicon_rtf_est": 0.15,
-      "license": "MIT",
+      "ttfa_ms_est": 260,
+      "license": "MIT (RETIRED / UNMAINTAINED)",
+      "code_license": "MIT",
+      "weight_license": "MIT",
+      "commercial_safe": true,
+      "license_caveats": "RETIRED / UNMAINTAINED by Resemble AI as of mid/Aug 2026. Do not plan new deployments on Chatterbox; migrate to Qwen3-TTS, Ming-3.0-tts, or Pocket TTS.",
       "sample_rate_hz": 24000,
       "runtimes": [
         "mlx",
@@ -572,36 +964,51 @@
         "mlx": "https://huggingface.co/mlx-community/chatterbox-turbo-fp16"
       },
       "recommended_profile": "studio",
-      "architecture": "1-step distilled non-autoregressive expressive voice-cloning TTS",
+      "architecture": "Legacy 1-step expressive voice-cloning TTS (Retired Aug 2026)",
       "languages": [
         "en"
       ],
       "supports_voice_cloning": true,
       "supports_voice_blending": false,
+      "supports_multi_speaker": false,
       "utmos_est": 4.48,
       "wer_pct_est": 2.0,
-      "notes": "MIT-licensed studio English voice cloner with emotion exaggeration dial and 9 native paralinguistic tags ([laugh], [sigh], [chuckle], [gasp]). Excellent on Apple Silicon MLX."
+      "notes": "Retained in catalog for legacy config compatibility only. Retired/unmaintained as of mid/Aug 2026 — prefer qwen3-tts-12hz-0.6b, ming-3.0-tts-tiny, or pocket-tts-100m."
     },
     {
       "id": "qwen3-tts-12hz-0.6b",
-      "name": "Qwen3-TTS-12Hz (0.6B CustomVoice)",
+      "name": "Qwen3-TTS-12Hz (0.6B CustomVoice / INT8-Q4)",
       "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
       "params_m": 600.0,
       "disk_mb": 1250,
-      "ram_mb": 2600,
-      "cpu_rtf_est": 1.9,
+      "ram_mb": 1500,
+      "peak_ram_mb": 2500,
+      "cpu_rtf_est": 1.4,
       "apple_silicon_rtf_est": 0.22,
+      "ttfa_ms_est": 97,
       "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
       "sample_rate_hz": 24000,
       "runtimes": [
+        "mlx-audio-swift",
         "mlx",
-        "pytorch-cuda",
+        "executorch",
+        "litert-qnn",
+        "llama-cpp-cpu",
         "vllm-omni",
-        "onnx-cpu"
+        "pytorch-cuda"
       ],
       "platforms": [
         "macos",
-        "windows"
+        "windows",
+        "ipados",
+        "android"
       ],
       "default_voices": [
         "Ryan",
@@ -613,10 +1020,11 @@
       ],
       "download_sources": {
         "huggingface": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice",
-        "base": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base"
+        "base": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+        "github": "https://github.com/QwenLM/Qwen3-TTS"
       },
       "recommended_profile": "studio",
-      "architecture": "12 Hz Discrete Audio Tokenizer + Dual-Track Streaming LM",
+      "architecture": "True AR Multi-Codebook LLM (24 kHz)",
       "languages": [
         "en",
         "zh",
@@ -631,29 +1039,43 @@
       ],
       "supports_voice_cloning": true,
       "supports_voice_blending": false,
+      "supports_multi_speaker": false,
       "utmos_est": 4.52,
       "wer_pct_est": 1.6,
-      "notes": "Sub-100 ms streaming TTFA on GPU/Apple Silicon with 10-language fluency, natural-language style instruction control, and 3-second zero-shot cloning."
+      "notes": "~1.2-1.5 GB INT8/Q4 (~2.5 GB unquant). Smooth on Mac M5 Max, RTX 5090 Mobile, and iPad Pro M5 (12/16 GB); borderline CPU speed (~1.2x RTF) on S25 Ultra; risky/OOM on iPhone 12."
     },
     {
       "id": "qwen3-tts-12hz-1.7b",
       "name": "Qwen3-TTS-12Hz (1.7B CustomVoice / VoiceDesign)",
       "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
       "params_m": 1700.0,
       "disk_mb": 3500,
       "ram_mb": 4800,
+      "peak_ram_mb": 14000,
       "cpu_rtf_est": 3.8,
-      "apple_silicon_rtf_est": 0.35,
+      "apple_silicon_rtf_est": 0.25,
+      "ttfa_ms_est": 45,
       "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
       "sample_rate_hz": 24000,
       "runtimes": [
+        "vllm-omni",
+        "trt-edge-llm",
+        "mlx-audio",
+        "mlx-audio-swift",
         "mlx",
-        "pytorch-cuda",
-        "vllm-omni"
+        "pytorch-cuda"
       ],
       "platforms": [
         "macos",
-        "windows"
+        "windows",
+        "ipados"
       ],
       "default_voices": [
         "Ryan",
@@ -668,10 +1090,11 @@
       ],
       "download_sources": {
         "huggingface": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
-        "voice_design": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
+        "voice_design": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+        "github": "https://github.com/QwenLM/Qwen3-TTS"
       },
       "recommended_profile": "studio",
-      "architecture": "12 Hz Audio Tokenizer + 1.7B Multimodal Speech LM",
+      "architecture": "True Dual-Track AR LLM (24 kHz)",
       "languages": [
         "en",
         "zh",
@@ -686,30 +1109,356 @@
       ],
       "supports_voice_cloning": true,
       "supports_voice_blending": false,
+      "supports_multi_speaker": false,
       "utmos_est": 4.6,
       "wer_pct_est": 1.4,
-      "notes": "Top-tier Apache-2.0 open-weights multilingual studio TTS; supports VoiceDesign (creating novel voices from text prompts) and fine-grained emotion prompting."
+      "notes": "Flagship commercial-safe TTS: 33-50 ms TTFA on RTX 5090 Mobile (BF16 ~12-16 GB); 4/8-bit MLX fits iPad Pro M5 16 GB cleanly. Guaranteed OOM on iPhone 12."
+    },
+    {
+      "id": "ming-3.0-tts-tiny",
+      "name": "Ant Group Ming-3.0-tts-tiny (7.9B / 1.3B Active MoE)",
+      "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
+      "params_m": 7900.0,
+      "disk_mb": 10500,
+      "ram_mb": 11000,
+      "peak_ram_mb": 19500,
+      "cpu_rtf_est": 5.0,
+      "apple_silicon_rtf_est": 0.28,
+      "ttfa_ms_est": 95,
+      "license": "MIT",
+      "code_license": "MIT",
+      "weight_license": "MIT",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "pytorch-cuda",
+        "mlx-audio",
+        "mlx"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "default_voices": [
+        "default_voice_design",
+        "zero_shot_clone"
+      ],
+      "download_sources": {
+        "github": "https://github.com/inclusionAI/Ming-3.0-tts"
+      },
+      "recommended_profile": "studio",
+      "architecture": "True AR MoE Speech LLM (7.9B total / 1.3B active; 0.5B dense variant also available)",
+      "languages": [
+        "zh",
+        "en",
+        "de",
+        "es",
+        "fr",
+        "ko",
+        "ja",
+        "yue",
+        "sichuan"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "supports_multi_speaker": true,
+      "utmos_est": 4.64,
+      "wer_pct_est": 1.3,
+      "notes": "Top permissive (MIT) Artificial Analysis quality: cloning, VoiceDesign, [laughter]/[sigh], emotion/pitch/speed, multi-speaker. ~18-20 GB BF16 / ~9.5-11 GB 8-bit; fits M5 Max & RTX 5090 Mobile 24 GB."
+    },
+    {
+      "id": "voxcpm2-2b",
+      "name": "OpenBMB VoxCPM2 (2B, 48 kHz)",
+      "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "chunked-streaming",
+      "params_m": 2000.0,
+      "disk_mb": 4200,
+      "ram_mb": 8192,
+      "peak_ram_mb": 8704,
+      "cpu_rtf_est": 3.5,
+      "apple_silicon_rtf_est": 0.25,
+      "ttfa_ms_est": 140,
+      "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "sample_rate_hz": 48000,
+      "runtimes": [
+        "vllm-omni",
+        "mlx-audio",
+        "pytorch-cuda"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "default_voices": [
+        "voice_design",
+        "zero_shot_clone"
+      ],
+      "download_sources": {
+        "github": "https://github.com/OpenBMB/VoxCPM"
+      },
+      "recommended_profile": "studio",
+      "architecture": "Tokenizer-free Diffusion-AR LLM (48 kHz)",
+      "languages": [
+        "en",
+        "zh",
+        "30 langs + 9 ZH dialects"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "supports_multi_speaker": false,
+      "utmos_est": 4.58,
+      "wer_pct_est": 1.5,
+      "notes": "48 kHz studio VoiceDesign + cloning in ~8 GB VRAM (RTF ~0.13 Nano-vLLM / ~0.30 4090). Easy fit on RTX 5090 Mobile 24 GB and Mac M5 Max."
+    },
+    {
+      "id": "moss-tts-8b-q8",
+      "name": "OpenMOSS MOSS-TTS / TTSD v1.5 (8B Q8_0)",
+      "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
+      "params_m": 8000.0,
+      "disk_mb": 9000,
+      "ram_mb": 13312,
+      "peak_ram_mb": 14336,
+      "cpu_rtf_est": 6.0,
+      "apple_silicon_rtf_est": 0.35,
+      "ttfa_ms_est": 180,
+      "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "vllm-omni",
+        "sglang-omni",
+        "llama-cpp-cpu",
+        "mlx-audio"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "default_voices": [
+        "S1",
+        "S2",
+        "zero_shot_clone"
+      ],
+      "download_sources": {
+        "github": "https://github.com/OpenMOSS/MOSS-TTS"
+      },
+      "recommended_profile": "studio",
+      "architecture": "AR-LLM (delay-pattern / Local Transformer)",
+      "languages": [
+        "en",
+        "zh",
+        "20-31 langs"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "supports_multi_speaker": true,
+      "utmos_est": 4.56,
+      "wer_pct_est": 1.6,
+      "notes": "1-5 speaker dialogue up to 960s with [S1]/[S2] and [pause]. CRITICAL RTX 5090 Mobile 24 GB note: BF16 (~22-24 GB peak) is too tight — use Q8_0 (~12-14 GB)."
+    },
+    {
+      "id": "vibevoice-1.5b",
+      "name": "Microsoft VibeVoice-1.5B (+0.5B RT)",
+      "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
+      "params_m": 1500.0,
+      "disk_mb": 3200,
+      "ram_mb": 6500,
+      "peak_ram_mb": 7800,
+      "cpu_rtf_est": 3.4,
+      "apple_silicon_rtf_est": 0.25,
+      "ttfa_ms_est": 160,
+      "license": "MIT",
+      "code_license": "MIT",
+      "weight_license": "MIT",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "sample_rate_hz": 24000,
+      "runtimes": [
+        "mlx-audio",
+        "pytorch-cuda",
+        "mlx"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "ipados"
+      ],
+      "default_voices": [
+        "podcast_host_1",
+        "podcast_host_2",
+        "podcast_guest_3",
+        "podcast_guest_4"
+      ],
+      "download_sources": {
+        "github": "https://github.com/microsoft/VibeVoice"
+      },
+      "recommended_profile": "studio",
+      "architecture": "Qwen2.5-1.5B LLM + 7.5 Hz diffusion (companion 0.5B RT for streaming)",
+      "languages": [
+        "en",
+        "zh"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "supports_multi_speaker": true,
+      "utmos_est": 4.54,
+      "wer_pct_est": 1.7,
+      "notes": "Up to 4 speakers / 90 min long-form podcast narration under MIT (<8 GB VRAM). Use the 0.5B RT variant for low-latency streaming or iPad Pro M5."
+    },
+    {
+      "id": "fish-drama-3-int4",
+      "name": "Fish Audio Drama 3 (35B / 3B MoE, 4-bit)",
+      "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
+      "params_m": 35000.0,
+      "disk_mb": 20800,
+      "ram_mb": 21299,
+      "peak_ram_mb": 23552,
+      "cpu_rtf_est": 9.0,
+      "apple_silicon_rtf_est": 0.35,
+      "ttfa_ms_est": 180,
+      "license": "Fish Community v1.0 (<USD 500k rev; NO hosted API resale)",
+      "code_license": "Fish Community v1.0",
+      "weight_license": "Fish Community v1.0",
+      "commercial_safe": false,
+      "revenue_cap_usd": 500000,
+      "forbids_hosted_api": true,
+      "license_caveats": "Free only under USD 500k annual revenue and strictly prohibits hosted API resale.",
+      "sample_rate_hz": 44100,
+      "runtimes": [
+        "vllm-omni",
+        "sglang-omni",
+        "mlx-audio"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "default_voices": [
+        "speaker_1",
+        "speaker_2",
+        "zero_shot_clone"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/fishaudio/drama-3"
+      },
+      "recommended_profile": "studio",
+      "architecture": "MoE AR-LLM + Codebook-MTP (44.1 kHz, 35B total / 3B active)",
+      "languages": [
+        "en",
+        "zh",
+        "ja",
+        "ko",
+        "es",
+        "fr",
+        "de",
+        "83 total"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "supports_multi_speaker": true,
+      "utmos_est": 4.70,
+      "wer_pct_est": 1.2,
+      "notes": "AA Elo ~1,272-1,281, up to 16 speakers, [direction], <whisper>, infilling. Smooth on M5 Max 64/128 GB; 4-bit (~20.8 GB) leaves only ~3 GB headroom on RTX 5090 Mobile 24 GB (CPU expert offload safer)."
+    },
+    {
+      "id": "zonos3-small-4bit",
+      "name": "Zyphra ZONOS3-Small (61B / 3.9B MoE Omni, 4-bit)",
+      "tier": "studio",
+      "architecture_category": "omni-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
+      "params_m": 61000.0,
+      "disk_mb": 42000,
+      "ram_mb": 45056,
+      "peak_ram_mb": 49152,
+      "cpu_rtf_est": 12.0,
+      "apple_silicon_rtf_est": 0.42,
+      "ttfa_ms_est": 220,
+      "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "sample_rate_hz": 44100,
+      "runtimes": [
+        "mlx-audio",
+        "vllm-omni"
+      ],
+      "platforms": [
+        "macos"
+      ],
+      "default_voices": [
+        "zero_shot_clone"
+      ],
+      "download_sources": {
+        "huggingface": "https://huggingface.co/Zyphra/ZONOS3-Small"
+      },
+      "recommended_profile": "studio",
+      "architecture": "Hybrid DeltaNet + Latent-MoE Omni (61B total / 3.9B active; TTS + ASR + Omni)",
+      "languages": [
+        "en",
+        "100+ speech / 195 translation"
+      ],
+      "supports_voice_cloning": true,
+      "supports_voice_blending": false,
+      "supports_multi_speaker": true,
+      "utmos_est": 4.68,
+      "wer_pct_est": 1.3,
+      "notes": "4-bit ~41-48 GB: Mac M5 Max 128 GB safe tier (tight on 64 GB; OOM on RTX 5090 Mobile 24 GB). Native WebSocket streaming, up to 240s ref audio, [laughs], 100+ speech languages."
     },
     {
       "id": "orpheus-3b-ft",
-      "name": "Canopy Labs Orpheus-3B (0.1-ft)",
+      "name": "Canopy Labs Orpheus-3B (0.1-ft, 2025 Baseline)",
       "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
       "params_m": 3000.0,
       "disk_mb": 2200,
-      "ram_mb": 4200,
+      "ram_mb": 2500,
+      "peak_ram_mb": 4200,
       "cpu_rtf_est": 4.5,
       "apple_silicon_rtf_est": 0.45,
-      "license": "Apache-2.0",
+      "ttfa_ms_est": 240,
+      "license": "Apache-2.0 (inherits Llama 3.2 Community License terms)",
+      "code_license": "Apache-2.0",
+      "weight_license": "Llama 3.2 Community License derivative",
+      "commercial_safe": true,
+      "license_caveats": "Tagged Apache-2.0, but inherits Llama 3.2 Community License derivative terms (700M MAU cap + Built with Llama attribution). Mostly eclipsed by 2026 wave.",
       "sample_rate_hz": 24000,
       "runtimes": [
         "llama-cpp-cpu",
+        "mlx-audio-swift",
         "mlx",
         "pytorch-cuda",
         "vllm"
       ],
       "platforms": [
         "macos",
-        "windows"
+        "windows",
+        "ipados"
       ],
       "default_voices": [
         "tara",
@@ -725,26 +1474,36 @@
         "huggingface": "https://huggingface.co/canopylabs/orpheus-3b-0.1-ft"
       },
       "recommended_profile": "studio",
-      "architecture": "Llama-3B Speech LM + SNAC 24 kHz Audio Codec",
+      "architecture": "True AR Llama-3.2 Speech LM + SNAC 24 kHz Audio Codec",
       "languages": [
         "en"
       ],
       "supports_voice_cloning": true,
       "supports_voice_blending": false,
+      "supports_multi_speaker": false,
       "utmos_est": 4.52,
       "wer_pct_est": 1.9,
-      "notes": "Conversational pacing specialist with inline emotion tags (<laugh>, <chuckle>, <sigh>, <gasp>, <yawn>); disk_mb reflects Q4_K_M GGUF (~6.2 GB FP16)."
+      "notes": "2025 conversational baseline with <laugh>, <sigh>, <gasp> tags (~2-2.5 GB Q4 + SNAC). Mostly eclipsed by Qwen3-TTS and Ming-3.0-tts in late 2026."
     },
     {
       "id": "indextts-2",
-      "name": "IndexTeam IndexTTS-2",
+      "name": "IndexTeam IndexTTS-2 / 2.5",
       "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "chunked-streaming",
       "params_m": 800.0,
       "disk_mb": 3200,
       "ram_mb": 5500,
+      "peak_ram_mb": 6500,
       "cpu_rtf_est": 3.2,
       "apple_silicon_rtf_est": 0.42,
-      "license": "Bilibili Model License (Open Weights)",
+      "ttfa_ms_est": 300,
+      "license": "Bilibili Model Use License (<100M MAU / <1B CNY rev)",
+      "code_license": "Bilibili Model Use License",
+      "weight_license": "Bilibili Model Use License",
+      "commercial_safe": false,
+      "license_caveats": "Custom bilibili Model Use License: free below 100M MAU or 1B CNY annual revenue; prohibits training competing commercial AI.",
       "sample_rate_hz": 22050,
       "runtimes": [
         "pytorch-cuda",
@@ -763,27 +1522,40 @@
         "github": "https://github.com/index-tts/index-tts"
       },
       "recommended_profile": "studio",
-      "architecture": "Autoregressive GPT + Emotion/Duration Disentanglement + BigVGAN",
+      "architecture": "AR GPT-backbone TTS + Emotion/Duration Disentanglement + BigVGAN",
       "languages": [
+        "zh",
         "en",
-        "zh"
+        "ja",
+        "es",
+        "ar"
       ],
       "supports_voice_cloning": true,
       "supports_voice_blending": false,
+      "supports_multi_speaker": false,
       "utmos_est": 4.54,
       "wer_pct_est": 1.7,
-      "notes": "Disentangles speaker timbre from emotional reference audio and supports exact duration control for video dubbing and narration."
+      "notes": "Disentangles speaker timbre from emotional reference audio with exact duration control for dubbing (~6 GB+ VRAM)."
     },
     {
       "id": "dia-1.6b",
       "name": "Nari Labs Dia-1.6B (Multi-Speaker Dialogue)",
       "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "batch",
       "params_m": 1600.0,
       "disk_mb": 3400,
       "ram_mb": 5200,
+      "peak_ram_mb": 6400,
       "cpu_rtf_est": 4.2,
       "apple_silicon_rtf_est": 0.55,
+      "ttfa_ms_est": 450,
       "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
       "sample_rate_hz": 24000,
       "runtimes": [
         "mlx",
@@ -810,20 +1582,30 @@
       ],
       "supports_voice_cloning": true,
       "supports_voice_blending": false,
+      "supports_multi_speaker": true,
       "utmos_est": 4.46,
       "wer_pct_est": 2.4,
-      "notes": "Generates realistic multi-speaker podcast/dialogue scripts in a single pass using [S1]/[S2] tags plus non-verbal cues like (laughs) and (coughs)."
+      "notes": "Generates multi-speaker dialogue scripts in a single pass using [S1]/[S2] tags plus non-verbal cues like (laughs) and (coughs)."
     },
     {
       "id": "sesame-csm-1b",
       "name": "Sesame CSM-1B (Conversational Speech Model)",
       "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
       "params_m": 1000.0,
       "disk_mb": 2400,
       "ram_mb": 4000,
+      "peak_ram_mb": 4800,
       "cpu_rtf_est": 2.9,
       "apple_silicon_rtf_est": 0.38,
+      "ttfa_ms_est": 220,
       "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
       "sample_rate_hz": 24000,
       "runtimes": [
         "mlx",
@@ -832,7 +1614,8 @@
       ],
       "platforms": [
         "macos",
-        "windows"
+        "windows",
+        "ipados"
       ],
       "default_voices": [
         "speaker_0",
@@ -849,20 +1632,30 @@
       ],
       "supports_voice_cloning": true,
       "supports_voice_blending": false,
+      "supports_multi_speaker": true,
       "utmos_est": 4.45,
       "wer_pct_est": 2.3,
       "notes": "Context-aware conversational turn-taking model trained directly on interleaved text and Mimi RVQ audio tokens."
     },
     {
       "id": "f5-tts-v1",
-      "name": "SWivid F5-TTS v1 (Flow Matching)",
+      "name": "SWivid F5-TTS v1 (Flow Matching — Non-Commercial Weights)",
       "tier": "studio",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "batch",
       "params_m": 335.0,
       "disk_mb": 1350,
       "ram_mb": 3200,
+      "peak_ram_mb": 3800,
       "cpu_rtf_est": 2.6,
       "apple_silicon_rtf_est": 0.28,
+      "ttfa_ms_est": 350,
       "license": "CC-BY-NC-4.0 (weights) / MIT (code)",
+      "code_license": "MIT",
+      "weight_license": "CC-BY-NC-4.0",
+      "commercial_safe": false,
+      "license_caveats": "NON-COMMERCIAL WEIGHTS (CC-BY-NC-4.0). Do not use in commercial products; use ZipVoice LibriTTS or Qwen3-TTS instead.",
       "sample_rate_hz": 24000,
       "runtimes": [
         "mlx",
@@ -888,9 +1681,669 @@
       ],
       "supports_voice_cloning": true,
       "supports_voice_blending": false,
+      "supports_multi_speaker": false,
       "utmos_est": 4.42,
       "wer_pct_est": 1.8,
-      "notes": "Fast non-autoregressive zero-shot voice cloning on GPU/Apple Silicon; note CC-BY-NC-4.0 non-commercial weight restriction (use ZipVoice or Qwen3-TTS for Apache-2.0)."
+      "notes": "Fast non-autoregressive zero-shot voice cloning on GPU/Apple Silicon; strictly non-commercial weights (CC-BY-NC-4.0)."
+    }
+  ],
+  "stt_models": [
+    {
+      "id": "streaming-zipformer-int8",
+      "name": "k2-fsa Streaming Zipformer (INT8)",
+      "tier": "ultra-fast-cpu",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
+      "params_m": 40.0,
+      "disk_mb": 45,
+      "ram_mb": 90,
+      "peak_ram_mb": 140,
+      "wer_pct_est": 7.5,
+      "latency_ms_est": 120,
+      "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "runtimes": [
+        "sherpa-onnx",
+        "litert-qnn"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados",
+        "ios"
+      ],
+      "languages": [
+        "en",
+        "zh",
+        "zh-en"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": false,
+      "download_sources": {
+        "github": "https://github.com/k2-fsa/sherpa-onnx"
+      },
+      "notes": "Ultra-lightweight causal streaming transducer (~0.05-0.15 RTF, tens of MB INT8). Top iPhone 12 and QNN HTP live-streaming choice."
+    },
+    {
+      "id": "moonshine-v2-small",
+      "name": "Moonshine v2 Small Streaming (123M)",
+      "tier": "ultra-fast-cpu",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
+      "params_m": 123.0,
+      "disk_mb": 150,
+      "ram_mb": 280,
+      "peak_ram_mb": 450,
+      "wer_pct_est": 7.84,
+      "latency_ms_est": 120,
+      "license": "MIT",
+      "code_license": "MIT",
+      "weight_license": "MIT",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "runtimes": [
+        "onnx-cpu",
+        "sherpa-onnx",
+        "transcribe-cpp"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados",
+        "ios"
+      ],
+      "languages": [
+        "en",
+        "de",
+        "es",
+        "ar",
+        "ja",
+        "zh"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": false,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/collections/UsefulSensors/moonshine-streaming"
+      },
+      "notes": "Native true streaming (~107-130 ms chunk latency, no 30s pad). Best iPhone 12 & cross-platform voice-agent STT under MIT."
+    },
+    {
+      "id": "moonshine-v2-medium",
+      "name": "Moonshine v2 Medium Streaming (245M)",
+      "tier": "balanced",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
+      "params_m": 245.0,
+      "disk_mb": 300,
+      "ram_mb": 580,
+      "peak_ram_mb": 880,
+      "wer_pct_est": 6.65,
+      "latency_ms_est": 130,
+      "license": "MIT",
+      "code_license": "MIT",
+      "weight_license": "MIT",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "runtimes": [
+        "onnx-cpu",
+        "sherpa-onnx",
+        "transcribe-cpp"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados",
+        "ios"
+      ],
+      "languages": [
+        "en",
+        "de",
+        "es",
+        "ar",
+        "ja",
+        "zh"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": false,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/collections/UsefulSensors/moonshine-streaming"
+      },
+      "notes": "6.65% OASR WER with native ~130 ms streaming. Smooth on S25 Ultra/iPad Pro M5; verify KV peak on iPhone 12."
+    },
+    {
+      "id": "whisper-base-coreml",
+      "name": "Whisper Base (74M CoreML ANE / whisper.cpp)",
+      "tier": "ultra-fast-cpu",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "batch",
+      "params_m": 74.0,
+      "disk_mb": 148,
+      "ram_mb": 388,
+      "peak_ram_mb": 460,
+      "wer_pct_est": 10.5,
+      "latency_ms_est": 650,
+      "license": "MIT",
+      "code_license": "MIT",
+      "weight_license": "MIT",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "runtimes": [
+        "whisper-cpp-coreml",
+        "faster-whisper",
+        "onnx-cpu"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados",
+        "ios"
+      ],
+      "languages": [
+        "99 languages"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": true,
+      "download_sources": {
+        "github": "https://github.com/ggml-org/whisper.cpp"
+      },
+      "notes": "Safest 99-language offline fallback for iPhone 12 (~388 MB RAM with CoreML ANE encoder; needs upstream VAD). Avoid medium/large-v3-turbo on iPhone 12."
+    },
+    {
+      "id": "sensevoice-small-int8",
+      "name": "SenseVoiceSmall (INT8 / QNN HTP)",
+      "tier": "ultra-fast-cpu",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "batch",
+      "params_m": 200.0,
+      "disk_mb": 220,
+      "ram_mb": 350,
+      "peak_ram_mb": 480,
+      "wer_pct_est": 6.8,
+      "latency_ms_est": 160,
+      "license": "FunASR MODEL_LICENSE v1.1 (commercial w/ attribution; NOT Apache-2.0)",
+      "code_license": "MIT",
+      "weight_license": "FunASR MODEL_LICENSE v1.1",
+      "commercial_safe": true,
+      "license_caveats": "Custom FunASR MODEL_LICENSE v1.1 (commercial allowed with attribution; NOT Apache-2.0).",
+      "runtimes": [
+        "sherpa-onnx",
+        "litert-qnn",
+        "fluidaudio-coreml"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados",
+        "ios"
+      ],
+      "languages": [
+        "zh",
+        "yue",
+        "en",
+        "ja",
+        "ko"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": false,
+      "download_sources": {
+        "github": "https://github.com/k2-fsa/sherpa-onnx"
+      },
+      "notes": "Blazing NAR encoder (~5x faster than Whisper-Small; RTF << 0.1 on S25 Ultra QNN HTP with static-shape binaries) + emotion, LID, and audio events."
+    },
+    {
+      "id": "parakeet-tdt-0.6b-v3",
+      "name": "NVIDIA Parakeet TDT 0.6B v3",
+      "tier": "balanced",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "batch",
+      "params_m": 600.0,
+      "disk_mb": 630,
+      "ram_mb": 1350,
+      "peak_ram_mb": 1800,
+      "wer_pct_est": 6.32,
+      "latency_ms_est": 260,
+      "license": "CC-BY-4.0 (weights) / Apache-2.0 (runtime)",
+      "code_license": "Apache-2.0",
+      "weight_license": "CC-BY-4.0",
+      "commercial_safe": true,
+      "license_caveats": "Attribution required under CC-BY-4.0.",
+      "runtimes": [
+        "fluidaudio-coreml",
+        "sherpa-onnx",
+        "mlx-audio-swift",
+        "transcribe-cpp"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados"
+      ],
+      "languages": [
+        "25 EU languages"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": false,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
+      },
+      "notes": "6.32% OASR avg WER, >100x RTFx on iPad Pro M5 ANE (FluidAudio CoreML), 0.02-0.03 RTF on M4/M5 CPU. Avoid sherpa-onnx CPU RSS (~1.3-1.8 GB) on iPhone 12."
+    },
+    {
+      "id": "nemotron-3.5-asr-streaming-0.6b",
+      "name": "NVIDIA Nemotron 3.5 ASR Streaming 0.6B",
+      "tier": "balanced",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
+      "params_m": 600.0,
+      "disk_mb": 640,
+      "ram_mb": 1100,
+      "peak_ram_mb": 1600,
+      "wer_pct_est": 8.84,
+      "latency_ms_est": 160,
+      "license": "OpenMDW-1.1",
+      "code_license": "Apache-2.0",
+      "weight_license": "OpenMDW-1.1",
+      "commercial_safe": true,
+      "license_caveats": "OpenMDW-1.1 permissive model weights.",
+      "runtimes": [
+        "sherpa-onnx"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados"
+      ],
+      "languages": [
+        "40 lang-locales"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": false,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b"
+      },
+      "notes": "Cache-aware FastConformer-RNNT native true streaming (80 ms-1.12s chunks), 40 locales, PnC, auto LID. Great on S25 Ultra and desktop."
+    },
+    {
+      "id": "cohere-transcribe-2-nano",
+      "name": "Cohere Transcribe 2 Nano (450M)",
+      "tier": "balanced",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "batch",
+      "params_m": 450.0,
+      "disk_mb": 520,
+      "ram_mb": 850,
+      "peak_ram_mb": 1100,
+      "wer_pct_est": 5.22,
+      "latency_ms_est": 240,
+      "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "runtimes": [
+        "onnx-cpu",
+        "coreml",
+        "mlx-audio-swift",
+        "gguf-cpu"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados"
+      ],
+      "languages": [
+        "14 languages"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": false,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano"
+      },
+      "notes": "5.22% avg EN WER, 14 languages, 10 ms word timestamps, verbatim/clean modes under Apache-2.0."
+    },
+    {
+      "id": "granite-speech-5.0-470m-turboctc",
+      "name": "IBM Granite Speech 5.0 470M TurboCTC",
+      "tier": "balanced",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "batch",
+      "params_m": 470.0,
+      "disk_mb": 500,
+      "ram_mb": 750,
+      "peak_ram_mb": 1024,
+      "wer_pct_est": 5.25,
+      "latency_ms_est": 150,
+      "license": "Apache-2.0 (AVOID -nc CC-BY-NC-SA-4.0 variant!)",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "Standard 470m-turboctc is Apache-2.0; strictly avoid '-nc' checkpoints (CC-BY-NC-SA-4.0).",
+      "runtimes": [
+        "onnx-cpu"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados"
+      ],
+      "languages": [
+        "7 languages"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": false,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/ibm-granite/granite-speech-5.0-470m-turboctc"
+      },
+      "notes": "Blazing NAR encoder-only Conformer-CTC (~5.0-5.51% WER, ~0.5 GB INT8 ONNX) with native PnC."
+    },
+    {
+      "id": "qwen3-asr-1.7b",
+      "name": "Qwen3-ASR-1.7B (All-in-One Audio-LLM)",
+      "tier": "balanced",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
+      "params_m": 1700.0,
+      "disk_mb": 1900,
+      "ram_mb": 3200,
+      "peak_ram_mb": 4200,
+      "wer_pct_est": 5.76,
+      "latency_ms_est": 260,
+      "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "runtimes": [
+        "vllm",
+        "mlx-audio",
+        "mlx-audio-swift",
+        "onnx-cpu",
+        "gguf-cpu"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "android",
+        "ipados"
+      ],
+      "languages": [
+        "52 languages + dialects"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": false,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/Qwen/Qwen3-ASR-1.7B",
+        "github": "https://github.com/QwenLM/Qwen3-ASR"
+      },
+      "notes": "5.76% EN WER across 52 langs/dialects + auto LID + singing. Verified ~0.44-0.46 RTF (~3.19 GB peak RAM) on Snapdragon 8 Elite (S25 Ultra) and smooth on iPad Pro M5. Guaranteed OOM on iPhone 12."
+    },
+    {
+      "id": "cohere-transcribe-2.0",
+      "name": "Cohere Transcribe 2.0 (2B Frontier ASR)",
+      "tier": "studio",
+      "architecture_category": "non-llm",
+      "status": "active",
+      "streaming_mode": "batch",
+      "params_m": 2000.0,
+      "disk_mb": 4200,
+      "ram_mb": 5200,
+      "peak_ram_mb": 6144,
+      "wer_pct_est": 4.5,
+      "latency_ms_est": 220,
+      "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "runtimes": [
+        "vllm",
+        "mlx-audio"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "languages": [
+        "14 languages"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": false,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/CohereLabs/cohere-transcribe-2.0"
+      },
+      "notes": "Frontier open-weight accuracy (~4.39-4.97% EN OASR, ~2.99% FLEURS 14-lang) in ~4-6 GB BF16. Top commercial-safe STT pick for M5 Max & RTX 5090 Mobile."
+    },
+    {
+      "id": "granite-speech-5.0-2b",
+      "name": "IBM Granite Speech 5.0 2B (2,000-Term Biasing)",
+      "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "chunked-streaming",
+      "params_m": 2000.0,
+      "disk_mb": 4200,
+      "ram_mb": 5000,
+      "peak_ram_mb": 6144,
+      "wer_pct_est": 5.06,
+      "latency_ms_est": 280,
+      "license": "Apache-2.0 (AVOID -nc variant)",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "Standard 5.0-2b is Apache-2.0; avoid '-nc' non-commercial variants.",
+      "runtimes": [
+        "vllm",
+        "mlx-audio",
+        "onnx-cpu",
+        "gguf-cpu"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "ipados"
+      ],
+      "languages": [
+        "6 ASR + AST"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": true,
+      "supports_translation": true,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/ibm-granite/granite-speech-5.0-2b"
+      },
+      "notes": "5.06% OASR WER + domain jargon keyword biasing (up to 2,000 terms) + speech translation. Fits BF16 (~4.7-6 GB) on M5 Max & RTX 5090 Mobile, or 4-bit (~2 GB) on iPad Pro M5."
+    },
+    {
+      "id": "voxtral-mini-4b-realtime",
+      "name": "Mistral Voxtral Mini 4B Realtime (2602)",
+      "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
+      "params_m": 4000.0,
+      "disk_mb": 8200,
+      "ram_mb": 14336,
+      "peak_ram_mb": 16384,
+      "wer_pct_est": 4.9,
+      "latency_ms_est": 480,
+      "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "runtimes": [
+        "vllm",
+        "mlx-audio",
+        "mlx-audio-swift",
+        "llama-cpp-cpu"
+      ],
+      "platforms": [
+        "macos",
+        "windows",
+        "ipados"
+      ],
+      "languages": [
+        "13 languages"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": false,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-2602",
+        "gguf": "https://huggingface.co/ggml-org/Voxtral-Mini-4B-Realtime-2602-GGUF"
+      },
+      "notes": "Native live streaming Audio-LLM (80-2400 ms delay, 131k ctx / ~3 hrs). BF16 (~16 GB) fits RTX 5090 Mobile 24 GB (~8 GB KV headroom); Q4 (~3.5 GB) runs on iPad Pro M5."
+    },
+    {
+      "id": "vibevoice-asr-4bit",
+      "name": "Microsoft VibeVoice-ASR (9B 4-bit, 60-Min Diarization)",
+      "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "batch",
+      "params_m": 9000.0,
+      "disk_mb": 5600,
+      "ram_mb": 7200,
+      "peak_ram_mb": 12288,
+      "wer_pct_est": 7.77,
+      "latency_ms_est": 900,
+      "license": "MIT",
+      "code_license": "MIT",
+      "weight_license": "MIT",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "runtimes": [
+        "vllm",
+        "mlx-audio",
+        "pytorch-cuda"
+      ],
+      "platforms": [
+        "macos",
+        "windows"
+      ],
+      "languages": [
+        "50+ languages"
+      ],
+      "supports_diarization": true,
+      "supports_keyword_biasing": true,
+      "supports_translation": false,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/microsoft/VibeVoice-ASR"
+      },
+      "notes": "60-min continuous single pass (64k ctx) with joint Who/When/What speaker diarization + hotwords under MIT. CRITICAL RTX 5090 Mobile 24 GB note: BF16 (~17.3-19 GB wt) OOMs at 60-min ctx — use 4-bit (~4.7-6.4 GB wt)!"
+    },
+    {
+      "id": "voxtral-small-24b",
+      "name": "Mistral Voxtral Small 24B (2507)",
+      "tier": "studio",
+      "architecture_category": "speech-llm",
+      "status": "active",
+      "streaming_mode": "batch",
+      "params_m": 24000.0,
+      "disk_mb": 48000,
+      "ram_mb": 55296,
+      "peak_ram_mb": 57344,
+      "wer_pct_est": 4.6,
+      "latency_ms_est": 650,
+      "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "runtimes": [
+        "mlx-audio",
+        "vllm"
+      ],
+      "platforms": [
+        "macos"
+      ],
+      "languages": [
+        "en",
+        "fr",
+        "de",
+        "es",
+        "it",
+        "pt",
+        "nl",
+        "hi"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": true,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/mistralai/Voxtral-Small-24B-2507"
+      },
+      "notes": "32k ctx (~30 min single pass) Audio-LLM with Q&A, summarization, and tool calling. BF16 (~55-64 GB) requires M5 Max 128 GB (4-bit ~21-24 GB fits M5 Max 36/64 GB; too tight for RTX 5090 Mobile 24 GB)."
+    },
+    {
+      "id": "qwen3-omni-30b-a3b",
+      "name": "Qwen3-Omni-30B-A3B-Instruct (MoE Omni)",
+      "tier": "studio",
+      "architecture_category": "omni-llm",
+      "status": "active",
+      "streaming_mode": "causal-streaming",
+      "params_m": 30500.0,
+      "disk_mb": 62000,
+      "ram_mb": 65536,
+      "peak_ram_mb": 77824,
+      "wer_pct_est": 4.4,
+      "latency_ms_est": 39,
+      "license": "Apache-2.0",
+      "code_license": "Apache-2.0",
+      "weight_license": "Apache-2.0",
+      "commercial_safe": true,
+      "license_caveats": "",
+      "runtimes": [
+        "mlx-audio",
+        "mlx-vlm",
+        "vllm-omni"
+      ],
+      "platforms": [
+        "macos"
+      ],
+      "languages": [
+        "19 speech in / 10 out / 119 text"
+      ],
+      "supports_diarization": false,
+      "supports_keyword_biasing": false,
+      "supports_translation": true,
+      "download_sources": {
+        "huggingface": "https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct"
+      },
+      "notes": "Open-SOTA Thinker-Talker MoE (30.5B total / 3.3B active) with up to 40 min audio & native speech output. BF16 (~63-81 GB) requires Mac M5 Max 128 GB; AWQ-4bit (~24-32 GB total) exceeds RTX 5090 Mobile 24 GB without offload."
     }
   ]
 }

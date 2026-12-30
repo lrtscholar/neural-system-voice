@@ -131,16 +131,21 @@ def save_config(cfg: dict[str, Any]) -> Path:
 def sync_hub_selection(cfg: dict[str, Any]) -> bool:
     """Push the active model/profile/voice selection to the running local Hub."""
     url = f"{cfg['hubUrl'].rstrip('/')}/api/select"
-    payload = json.dumps(
-        {
-            "model_id": cfg["activeModelId"],
-            "profile": cfg["latencyProfile"],
-            "voice": cfg["primaryVoice"],
-            "secondary_voice": cfg["secondaryVoice"],
-            "blend_ratio": cfg["blendRatio"],
-            "speed": cfg["speakingRate"],
-        }
-    ).encode("utf-8")
+    secondary = str(cfg.get("secondaryVoice") or "").strip()
+    primary_ratio = max(0.0, min(1.0, float(cfg.get("blendRatio", 1.0))))
+    secondary_weight = round(1.0 - primary_ratio, 4) if secondary else 0.0
+    body: dict[str, Any] = {
+        "model_id": cfg["activeModelId"],
+        "profile_id": cfg["latencyProfile"],
+        "primary_voice": cfg["primaryVoice"],
+        "blend_weight": secondary_weight,
+        "speed": cfg["speakingRate"],
+    }
+    if secondary:
+        body["secondary_voice"] = secondary
+    else:
+        body["clear_secondary_voice"] = True
+    payload = json.dumps(body).encode("utf-8")
     req = urllib.request.Request(
         url,
         data=payload,

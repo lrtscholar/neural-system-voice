@@ -22,15 +22,24 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             List {
-                // Activation Guide Banner
+                // Activation Guide & Device Memory / Jetsam Guard Banner
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("Enable as System Voice on iPadOS", systemImage: "waveform.circle.fill")
+                        Label("Enable as System Voice on iPadOS / iOS", systemImage: "waveform.circle.fill")
                             .font(.headline)
                             .foregroundStyle(.tint)
                         Text("Open Settings → Accessibility → Spoken Content → Voices → English → Neural Heart Natural (or Neural Michael Natural) and enable Speak Selection / Speak Screen.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                        let availMb = DeviceMemoryGuard.availableMemoryMB()
+                        let ramText = String(format: "%.1f GB RAM", DeviceMemoryGuard.physicalMemoryGB)
+                        Text(
+                            DeviceMemoryGuard.isConstrainedEdgeDevice
+                                ? "Device Guard: \(ramText) (Constrained Edge — ~\(availMb) MB available). Keep on-device models <=500 MB (e.g. Phonon 31M, Kokoro INT8) or use LAN Hub."
+                                : "Device Guard: \(ramText) (~\(availMb) MB available via os_proc_available_memory). Keep a CPU/CoreML fallback for lock-screen audio."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(DeviceMemoryGuard.isConstrainedEdgeDevice ? .orange : .secondary)
                         Button("Refresh System Voice Registry") {
                             AVSpeechSynthesisProviderVoice.updateSpeechVoices()
                             statusText = "Refreshed AVSpeechSynthesisProviderVoice registry."
@@ -72,6 +81,16 @@ struct ContentView: View {
                                             .font(.headline)
                                             .foregroundStyle(.primary)
                                         Spacer()
+                                        Text(DeviceMemoryGuard.canSafelyLoadOnDevice(model: model) ? "On-Device" : "LAN Hub")
+                                            .font(.caption2.weight(.semibold))
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(
+                                                DeviceMemoryGuard.canSafelyLoadOnDevice(model: model)
+                                                    ? Color.green.opacity(0.18)
+                                                    : Color.orange.opacity(0.18)
+                                            )
+                                            .clipShape(Capsule())
                                         Text("\(model.diskMb) MB")
                                             .font(.caption.monospacedDigit())
                                             .foregroundStyle(.secondary)

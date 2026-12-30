@@ -85,12 +85,38 @@ object ModelCatalog {
             tier = ModelTier.ULTRA_FAST_CPU,
             paramsM = 82f,
             diskMb = 142,
-            ramMb = 320,
+            ramMb = 500,
             sampleRateHz = 24000,
             license = "Apache-2.0",
             onnxFileName = "kokoro-v1.0.int8.onnx",
             recommendedProfile = LatencyProfile.BALANCED,
-            summary = "Recommended Android default (~2.9x RT CPU, UTMOS 4.38) with multi-voice blending."
+            summary = "Recommended Android default (<0.5 RTF on S25 Ultra via sherpa-onnx / LiteRT+QNN, UTMOS 4.38) with multi-voice blending."
+        ),
+        TtsModelSpec(
+            id = "gradium-phonon-31m-en",
+            name = "Gradium Phonon 31M (EN)",
+            tier = ModelTier.ULTRA_FAST_CPU,
+            paramsM = 31f,
+            diskMb = 65,
+            ramMb = 140,
+            sampleRateHz = 24000,
+            license = "Apache-2.0",
+            onnxFileName = "phonon-31m-en.gguf",
+            recommendedProfile = LatencyProfile.ULTRA_LOW,
+            summary = "Ultra-low-latency hybrid AR+Flow+Mimi voice agent (~85-140 MB RAM); Apache-2.0 EN variant (avoid 40M CC-BY-NC)."
+        ),
+        TtsModelSpec(
+            id = "soprano-1.1-80m",
+            name = "Soprano-1.1 (80M AR LM, 32 kHz)",
+            tier = ModelTier.ULTRA_FAST_CPU,
+            paramsM = 80f,
+            diskMb = 160,
+            ramMb = 400,
+            sampleRateHz = 32000,
+            license = "Apache-2.0",
+            onnxFileName = "soprano-1.1-80m.onnx",
+            recommendedProfile = LatencyProfile.ULTRA_LOW,
+            summary = "32 kHz causal AR LM running up to ~20x real-time with <250 ms CPU TTFA."
         ),
         TtsModelSpec(
             id = "kittentts-nano-int8",
@@ -133,29 +159,29 @@ object ModelCatalog {
         ),
         TtsModelSpec(
             id = "supertonic-3-onnx",
-            name = "Supertonic 3 (5-Step Flow ONNX)",
+            name = "Supertonic 3 (ONNX Multilingual)",
             tier = ModelTier.ULTRA_FAST_CPU,
             paramsM = 99f,
-            diskMb = 400,
-            ramMb = 520,
+            diskMb = 123,
+            ramMb = 350,
             sampleRateHz = 44100,
             license = "OpenRAIL-M / MIT SDK",
             onnxFileName = "supertonic-3.onnx",
             recommendedProfile = LatencyProfile.ULTRA_LOW,
-            summary = "Native 44.1 kHz studio-rate output across 31 languages via 5-step Euler flow."
+            summary = "31 languages + preset styles (M1-M3, F1-F5) & <laugh>/<breath> cues; smooth on S25 Ultra LiteRT+QNN (no native cloning)."
         ),
         TtsModelSpec(
             id = "pocket-tts-100m",
-            name = "Kyutai Pocket TTS (100M)",
+            name = "Kyutai Pocket TTS (100M / Distilled)",
             tier = ModelTier.BALANCED,
             paramsM = 100f,
             diskMb = 220,
             ramMb = 450,
             sampleRateHz = 24000,
-            license = "MIT",
+            license = "MIT code / CC-BY-4.0 weights",
             onnxFileName = "pocket-tts-100m.onnx",
             recommendedProfile = LatencyProfile.BALANCED,
-            summary = "Causal 100M transformer with ~200 ms CPU TTFA and zero-shot KV-cache voice cloning."
+            summary = "Hybrid AR+Flow+Mimi (~200 ms TTFA, 80 ms chunks, zero-shot cloning; distilled variants down to 1.9M)."
         )
     )
 
